@@ -89,13 +89,19 @@ The supplied XAPK was reopened and the binary XML string pools inspected for `fr
 
 First launch shows a skippable introduction and a local display profile form. Entering the demo persists preferences atomically with existing farm records. Leaving the demo preserves records and allows reentry without replaying onboarding. No password, phone number, email address, token, server request or account verification is used. A local session is a navigation simulation, not authentication or access control; profiles share the installation's farm data. If existing storage cannot be decoded, the app retains its read-only recovery behavior.
 
-English and Kiswahili are supported in the onboarding flow, profile editor, settings, main tab labels and selected dashboard headings/actions. The chosen locale is applied to SwiftUI formatters through the environment. Detailed business forms, catalog data, domain errors and PDF reports remain English. Swahili copy is independently authored and requires native-speaker review before production use.
+English and Kiswahili are supported in the onboarding flow, profile editor, settings, main tab labels and selected dashboard headings/actions. The chosen locale is applied to SwiftUI formatters through the environment. Common form controls, section headings and navigation titles are now also translated. Specialized business fields, dynamic enum labels, catalog data, domain errors and PDF reports remain English. Swahili copy is independently authored and requires native-speaker review before production use.
 
 ## Livestock procedures and farm reminders
 
 Inspected binary XML layouts in the supplied XAPK: `fragment_record_castration.xml`, `fragment_record_iron_injection.xml`, `fragment_record_tail_procedure.xml`, `fragment_record_abortion.xml`, `fragment_record_feeds.xml`, `fragment_notifications.xml`, `item_notification.xml` and `fragment_dashboard.xml`. Most field labels are compiled resource references; original field values and scheduling rules were not resolved. The prototype provides independent historical entry fields (date, free-text description and positive finite feed weight for feeding). Castration is restricted to male animals and pregnancy loss to female animals. No veterinary instructions, procedure recommendations, feed calculations or automated treatment schedules are provided. Inactive animals remain read-only.
 
 Farm reminders are user-entered tasks with a farm, title, due date and completion state. The notification feature uses native UserNotifications, requests permission only on explicit user action, and refreshes the next 32 future incomplete reminders across all farms when opening the reminders screen, returning from the add form or changing a reminder. Completion/removal cancels its scheduled request. Alerts use generic text without task details. In-app reminders remain available when permission is denied. Notification delivery and scheduling must be verified on hardware; no server push, recurring schedules, automatic background replenishment or notification deep links are implemented.
+
+## Architecture and interface refinement
+
+Version 0.9.0 separates the former two large Swift files into domain model groups, the Herd aggregate, Foundation-only JSON persistence, a main-actor observable store, reusable UI and feature-specific screens. Both Xcode and Swift Package Manager explicitly list source membership; the domain test package excludes SwiftUI. No business features or persisted field names changed. The storage component distinguishes missing files from read/decoding errors, writes atomically, and encodes before replacing data. FarmStore retains its read-only recovery policy and publishes changes only after a successful write.
+
+Adaptive green foreground colors, a fixed dark dashboard hero, improved icon backgrounds, grouped accessibility labels and selected Dynamic Type refinements are implemented. Common English/Kiswahili controls and headings have expanded coverage. These changes require iOS simulator/device and fluent-speaker review; no accessibility certification or full localization is claimed.
 
 ## Not implemented
 
@@ -116,4 +122,4 @@ Real authentication, account isolation, full Swahili localization, backend synch
 - [ ] Capture actual simulator screenshots and a short demo video.
 - [ ] Confirm permission and remove any private data before sharing the repository.
 
-Version 0.8.0 is the prototype feature-freeze candidate. A release tag should be created only after validation; this project is not a production-ready port.
+Version 0.9.0 is the prototype stabilization candidate. A release tag should be created only after validation; this project is not a production-ready port.
