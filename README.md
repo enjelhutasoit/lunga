@@ -122,4 +122,4 @@ Real authentication, account isolation, full Swahili localization, backend synch
 - [ ] Capture actual simulator screenshots and a short demo video.
 - [ ] Confirm permission and remove any private data before sharing the repository.
 
-Version 0.9.0 is the prototype stabilization candidate. A release tag should be created only after validation; this project is not a production-ready port.
+Version 1.0.0 is the feature-complete prototype release candidate. The version number does not imply verified production readiness. Publish the release tag only after the release checklist passes. See [CHANGELOG.md](CHANGELOG.md) and [Release verification](docs/RELEASE_VERIFICATION.md).

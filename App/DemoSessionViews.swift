@@ -148,7 +148,7 @@ struct DemoSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section(language.text("About this demo", "Kuhusu majaribio haya")) {
-                LabeledContent(language.text("Version", "Toleo"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.9.0")
+                LabeledContent(language.text("Version", "Toleo"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0")
                 Text(language.text("Records are shared within this installation. Local profiles are not security boundaries. No credentials or backend services are used.", "Rekodi zinashirikiwa ndani ya usakinishaji huu. Wasifu wa ndani hautoi ulinzi wa ufikiaji. Hakuna taarifa za kuingia wala huduma za seva."))
                     .font(.caption).foregroundStyle(.secondary)
             }
