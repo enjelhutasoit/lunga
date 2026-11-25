@@ -36,3 +36,7 @@ The single-animal vaccination form includes the fields recovered from `fragment_
 ## Medication tracking
 
 Open an animal profile and select Record medication. The form and history include drug used, disease type, date of diagnosis, treatment duration, expiry, quantity, withdrawal days, and vet contact details. The fields are based on the APK's `fragment_record_medication.xml` and `item_medication_record.xml`; free-text disease entry, optional fields, and validation are independent prototype decisions. The original disease picker values and backend rules are not verified. Records are stored locally and old JSON remains decodable. This is a record-keeping demo, not medical advice. No batch recording, editing, deletion or server integration.
+
+## Deworming, health checks and activity history
+
+Record deworming date and drug from an animal profile, with its latest recorded deworming date. Health checks capture date, symptoms, optional temperature (°C) and comments. The source layouts are `fragment_record_deworming.xml`, `item_dewormed_record.xml`, `fragment_farm_health_check.xml`, `item_health_record.xml` and `fragment_animal_diagnosis.xml`. Diagnosis is represented as recorded health observations and existing medication history, not a diagnostic algorithm. The unified timeline combines all four record types on Home and Health. Next-deworming calculations, disease classification, batch operations and server-side rules are excluded because their behavior is unverified. Validation and field optionality are independent demo decisions.
