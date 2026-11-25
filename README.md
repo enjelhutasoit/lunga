@@ -6,6 +6,7 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 
 | Module | Available locally |
 | --- | --- |
+| Onboarding and profile | Local demo session, editable display profile, persisted language preferences |
 | Home | Farm summary, herd metrics, quick actions, recent health activity |
 | Records | Farm-scoped search/filter, registration, editable breed, origin, family and health notes |
 | Identification | Local animal QR generation, camera scanning and paste-based lookup |
@@ -30,7 +31,7 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 
 ## Demo walkthrough
 
-1. Open Home and browse sample animals and recent health activities.
+1. Choose English or Kiswahili, follow or skip the introduction, and enter using a fictional display name or the sample profile. Open Home and browse sample animals and recent health activities.
 2. Open Farms, add a fictional farm and create a room.
 3. Register a pig and assign it to a farm/room; locate it via Records.
 4. Record a vaccination, medication, deworming or health observation.
@@ -42,7 +43,8 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 10. Record a fictional sale or death; verify archived status, active room occupancy, report counts and history.
 11. Open a farm's Purchases and expenses screen; enter fictional costs, choose a financial report period, and export a PDF.
 12. Open Market, create a local animal listing, browse the sample catalog, place a simulated order and inspect order history.
-13. Relaunch the app to confirm local persistence.
+13. Open Profile and settings from Home. Change language, edit the demo profile and leave/reenter the session.
+14. Relaunch the app to confirm local persistence.
 
 ## Design and evidence
 
@@ -78,15 +80,25 @@ The supplied XAPK was inspected for `fragment_marketplace.xml`, `fragment_produc
 
 This independent local prototype allows one draft listing per active animal, with a whole-TZS asking price and description. Listings are not published, can be removed, and become unavailable when the animal is sold or deceased. Four fictional feed/equipment/supply products form a searchable catalog; stock is simulated and derived from persisted order snapshots. Cart quantities are transient. Orders validate available stock and snapshot unit prices; totals use Decimal. No order changes herd ownership, farm costs, financial reports or real inventory. Shipping, VAT, photos, live listings and payment processing are not simulated.
 
+## Onboarding, local profile and language preferences
+
+The supplied XAPK was reopened and the binary XML string pools inspected for `fragment_login.xml`, `fragment_register.xml`, `fragment_choose_language.xml`, `fragment_onboardingscreen_one.xml`, `fragment_onboardingscreen_two.xml`, `fragment_onboardingscreen_three.xml`, `fragment_profile.xml`, `fragment_profile_info.xml` and `fragment_profile_settings.xml`. Most original text is referenced through compiled resources, not directly present in the inspected pools. The onboarding copy, role field, session behavior and settings are independent prototype decisions, not recovered original authentication logic.
+
+First launch shows a skippable introduction and a local display profile form. Entering the demo persists preferences atomically with existing farm records. Leaving the demo preserves records and allows reentry without replaying onboarding. No password, phone number, email address, token, server request or account verification is used. A local session is a navigation simulation, not authentication or access control; profiles share the installation's farm data. If existing storage cannot be decoded, the app retains its read-only recovery behavior.
+
+English and Kiswahili are supported in the onboarding flow, profile editor, settings, main tab labels and selected dashboard headings/actions. The chosen locale is applied to SwiftUI formatters through the environment. Detailed business forms, catalog data, domain errors and PDF reports remain English. Swahili copy is independently authored and requires native-speaker review before production use.
+
 ## Not implemented
 
-Backend authentication/synchronization, live marketplace, full accounting and reconciliation, payment processing, automatic email delivery, Android QR interoperability, QR image export, real push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
+Real authentication, account isolation, full Swahili localization, backend synchronization, live marketplace, full accounting and reconciliation, payment processing, automatic email delivery, Android QR interoperability, QR image export, real push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
 
 ## Release checklist
 
 - [ ] Run the domain regression suite on the target Swift toolchain.
 - [ ] Compile and run in an iOS 17+ simulator using Xcode 16.2.
 - [ ] Verify registration, farm editing, room creation, moves, health/reproduction records, profile edits, weight measurements, farm filtering, QR lookup, sale/death transitions, purchases, other expenses, financial date filters and persistence after relaunch.
+- [ ] Verify first launch, skip, profile editing, leaving/reentering the demo, language switching and preferences after relaunch.
+- [ ] Review Swahili copy with a fluent speaker.
 - [ ] Verify local listings, status changes, cart quantities, stock limits, simulated orders and history after relaunch.
 - [ ] Export and inspect PDFs for empty, single-page and multipage reports.
 - [ ] Verify camera authorization, scanning and manual fallback on supported hardware.
@@ -94,4 +106,4 @@ Backend authentication/synchronization, live marketplace, full accounting and re
 - [ ] Capture actual simulator screenshots and a short demo video.
 - [ ] Confirm permission and remove any private data before sharing the repository.
 
-Version 0.6.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
+Version 0.7.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
