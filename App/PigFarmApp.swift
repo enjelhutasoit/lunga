@@ -30,6 +30,8 @@ import Observation
 enum Palette {
     static let green = Color(red: 0.12, green: 0.42, blue: 0.24)
     static let lime = Color(red: 0.82, green: 0.91, blue: 0.59)
+    // Accent inspired by the Android dashboard. Darker green remains the accessible text color.
+    static let farmAccent = Color(red: 122.0 / 255, green: 185.0 / 255, blue: 37.0 / 255)
 }
 enum FarmTab: Hashable { case home, records, health }
 struct RootView: View {
@@ -52,30 +54,72 @@ struct Dashboard: View {
     @Environment(FarmStore.self) private var store
     @Binding var tab: FarmTab
     @State private var add = false
+    private var recentActivity: [(pig: Pig, record: Vaccination)] {
+        Array(store.herd.pigs.flatMap { pig in
+            pig.vaccinations.map { (pig: pig, record: $0) }
+        }.sorted { $0.record.date > $1.record.date }.prefix(3))
+    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("DEMO FARM", systemImage: "leaf.fill").font(.caption.weight(.semibold)).tracking(2).foregroundStyle(Palette.lime)
-                    Text("Greenfield Farm").font(.largeTitle.bold()).foregroundStyle(.white)
-                    Text("Your herd at a glance").foregroundStyle(.white.opacity(0.85))
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("\(store.herd.pigs.count)").font(.system(size: 54, weight: .bold, design: .rounded))
+                    Label("DEMO FARM", systemImage: "leaf.fill")
+                        .font(.caption.weight(.semibold)).tracking(2).foregroundStyle(Palette.lime)
+                    Text("Greenfield Farm").font(.title.bold()).foregroundStyle(.white)
+                    Text("Welcome to your farm").font(.subheadline).foregroundStyle(.white)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("\(store.herd.pigs.count)").font(.system(.largeTitle, design: .rounded, weight: .bold))
                         Text("registered pigs").font(.subheadline)
                     }.foregroundStyle(.white)
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(24).background(Palette.green, in: RoundedRectangle(cornerRadius: 24))
-                HStack(spacing: 12) {
-                    Metric(title: "With vaccine record", value: store.herd.vaccinatedCount, icon: "checkmark.shield")
-                    Metric(title: "No record", value: store.herd.pigs.count - store.herd.vaccinatedCount, icon: "clock")
+                    Capsule().fill(Palette.farmAccent).frame(height: 5).accessibilityHidden(true)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20).background(Palette.green, in: RoundedRectangle(cornerRadius: 22))
+                Text("Herd overview").font(.title2.bold())
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { metrics }
+                    VStack(spacing: 12) { metrics }
                 }
-                Text("Quick actions").font(.title2.bold())
+                Text("Farm activities").font(.title2.bold())
                 Button { add = true } label: { ActionRow(title: "Register an animal", subtitle: "Add a pig to your herd", icon: "plus.circle.fill") }.buttonStyle(.plain)
                 Button { tab = .records } label: { ActionRow(title: "Animal records", subtitle: "Browse and manage your herd", icon: "list.bullet.rectangle") }.buttonStyle(.plain)
                 Button { tab = .health } label: { ActionRow(title: "Vaccination records", subtitle: "View recorded health activity", icon: "syringe") }.buttonStyle(.plain)
+                HStack {
+                    Text("Recent activity").font(.title2.bold())
+                    Spacer()
+                    Button("View all") { tab = .health }.font(.subheadline.weight(.semibold))
+                }
+                if recentActivity.isEmpty {
+                    Text("No health activity recorded yet.").font(.subheadline).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(recentActivity.indices, id: \.self) { index in
+                            let item = recentActivity[index]
+                            NavigationLink { PigDetail(id: item.pig.id) } label: {
+                                HStack(alignment: .top, spacing: 12) {
+                                    Image(systemName: "syringe").foregroundStyle(Palette.green)
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text(item.pig.tag).font(.headline)
+                                        Text(item.record.name).font(.subheadline).foregroundStyle(.secondary)
+                                        Text(item.record.date, style: .date).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                                }.padding(14).contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                            if index < recentActivity.count - 1 { Divider().padding(.horizontal, 14) }
+                        }
+                    }.background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                }
                 Text("Independent iOS prototype · Fictional data").font(.caption).foregroundStyle(.secondary)
             }.padding(20)
         }.background(Color(uiColor: .systemGroupedBackground)).navigationTitle("Farm overview")
             .sheet(isPresented: $add) { NavigationStack { RegistrationView() } }
+    }
+    @ViewBuilder private var metrics: some View {
+        Metric(title: "With vaccine record", value: store.herd.vaccinatedCount, icon: "checkmark.shield")
+        Metric(title: "No record", value: store.herd.pigs.count - store.herd.vaccinatedCount, icon: "clock")
     }
 }
 struct Metric: View {
@@ -85,7 +129,7 @@ struct Metric: View {
             Image(systemName: icon).foregroundStyle(Palette.green).font(.title2)
             Text("\(value)").font(.title.bold())
             Text(title).font(.caption).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(16).background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(16).background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
     }
 }
 struct ActionRow: View {
@@ -118,7 +162,7 @@ struct RecordsView: View {
                 NavigationLink { PigDetail(id: pig.id) } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "tag.fill").foregroundStyle(Palette.green).frame(width: 42, height: 42).background(Palette.lime.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
-                        VStack(alignment: .leading, spacing: 5) { Text(pig.tag).font(.headline); Text("\(pig.breed) · \(pig.sex.rawValue)").font(.subheadline).foregroundStyle(.secondary) }
+                        VStack(alignment: .leading, spacing: 5) { Text("Pig ID · \(pig.tag)").font(.headline); Text("\(pig.breed) · \(pig.sex.rawValue)").font(.subheadline).foregroundStyle(.secondary) }
                         Spacer(); Text("\(pig.weight.formatted()) kg").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                     }.padding(.vertical, 6)
                 }
@@ -135,11 +179,29 @@ struct PigDetail: View {
     var body: some View {
         if let pig = store.herd.pigs.first(where: { $0.id == id }) {
             List {
-                Section("Basic information") {
-                    LabeledContent("Breed", value: pig.breed)
-                    LabeledContent("Sex", value: pig.sex.rawValue)
-                    LabeledContent("Birth date", value: pig.birthDate.formatted(date: .abbreviated, time: .omitted))
-                    LabeledContent("Weight", value: "\(pig.weight.formatted()) kg")
+                Section {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 14) {
+                            Image(systemName: "tag.fill").font(.title).foregroundStyle(Palette.green)
+                                .padding(14).background(Palette.lime, in: RoundedRectangle(cornerRadius: 16))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Pig ID").font(.caption).foregroundStyle(.secondary)
+                                Text(pig.tag).font(.title.bold())
+                                Text(pig.breed).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                        Divider()
+                        LabeledContent("Gender", value: pig.sex.rawValue)
+                        LabeledContent("Weight (kg)", value: pig.weight.formatted())
+                        LabeledContent("Date of birth", value: pig.birthDate.formatted(date: .abbreviated, time: .omitted))
+                        LabeledContent("Age", value: ageLabel(for: pig))
+                    }.padding(.vertical, 8)
+                }
+                Section {
+                    Button { add = true } label: {
+                        Label("Record vaccination", systemImage: "plus.circle.fill").font(.headline)
+                    }
                 }
                 Section("Origin and family") {
                     LabeledContent("Source", value: pig.source ?? "Not recorded")
@@ -152,10 +214,17 @@ struct PigDetail: View {
                 Section("Vaccination history") {
                     if pig.vaccinations.isEmpty { Text("No vaccinations recorded").foregroundStyle(.secondary) }
                     ForEach(pig.vaccinations.sorted { $0.date > $1.date }) { VaccinationRow(record: $0) }
-                    Button { add = true } label: { Label("Record vaccination", systemImage: "plus.circle") }
+
                 }
             }.navigationTitle(pig.tag).sheet(isPresented: $add) { NavigationStack { VaccinationForm(pig: pig) } }
         } else { ContentUnavailableView("Animal not found", systemImage: "questionmark.folder") }
+    }
+    private func ageLabel(for pig: Pig) -> String {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.year, .month, .day]
+        formatter.unitsStyle = .abbreviated
+        formatter.maximumUnitCount = 2
+        return formatter.string(from: pig.birthDate, to: max(pig.birthDate, Date.now)) ?? "—"
     }
 }
 struct RegistrationView: View {

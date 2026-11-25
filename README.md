@@ -24,3 +24,7 @@ Independent native iOS livestock record management prototype. Not affiliated wit
 - No official branding or third-party assets. Do not describe this as a finished or authorized LUNGA port.
 
 Registration sections are inspired by the Android layout names for basic, source, family and health information. Specific fields and filter behavior are independent demo design decisions, not verified Android business rules. Existing local records remain readable when optional fields are absent.
+
+## Dashboard and animal profile
+
+The native dashboard includes a farm header, herd overview, farm activities and recent recorded vaccinations. The profile presents pig ID, breed, gender, weight, birth date and calculated age. These choices are informed by the Android dashboard and specific-animal layouts; the demo does not implement its report, investment, QR, room or parity functions. No official graphics or runtime visual parity are claimed.
