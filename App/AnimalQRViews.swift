@@ -44,31 +44,31 @@ struct AnimalLookupView: View {
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var payload = ""
-    @State private var scanned = false
+    @State private var lookupPayload: String?
     @State private var camera = false
     @State private var cameraError: String?
     var body: some View {
         Form {
             Section("QR identifier") {
-                TextField("Paste local QR identifier", text: $payload).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button(language.text("Find animal", "Tafuta mnyama")) { scanned = true }
+                TextField("Paste local QR identifier", text: Binding(get: { payload }, set: { payload = $0; lookupPayload = nil })).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button(language.text("Find animal", "Tafuta mnyama")) { lookupPayload = payload }
                 Button { requestCamera() } label: { Label("Scan QR with camera", systemImage: "qrcode.viewfinder") }
                 if let cameraError { Text(cameraError).font(.caption).foregroundStyle(.secondary) }
             }
-            if scanned {
+            if let lookupPayload {
                 Section("Result") {
-                    if let pig = store.herd.animal(forQR: payload) {
+                    if let pig = store.herd.animal(forQR: lookupPayload) {
                         NavigationLink { PigDetail(id: pig.id) } label: { LabeledContent(pig.tag, value: pig.status.rawValue) }
                     } else { Text("No matching local animal. Check the QR identifier.").foregroundStyle(.secondary) }
                 }
             }
         }.navigationTitle(language.text("Animal lookup", "Tafuta mnyama")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Done", "Maliza")) { dismiss() } } }
-            .onChange(of: payload) { _, _ in scanned = false }
             .sheet(isPresented: $camera) {
                 NavigationStack {
                     LocalQRScanner { code in
                         payload = code
+                        lookupPayload = code
                         camera = false
                     } onError: { message in
                         cameraError = message

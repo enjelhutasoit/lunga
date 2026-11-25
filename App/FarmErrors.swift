@@ -1,11 +1,12 @@
 import Foundation
 
 enum FarmError: LocalizedError, Equatable {
-    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate, invalidDisposition, inactiveAnimal, invalidFarmCost, duplicateCost, invalidReportPeriod, invalidListing, duplicateListing, missingListing, invalidOrder, insufficientStock, invalidDemoProfile, invalidProcedure, duplicateProcedure, invalidReminder, missingReminder, duplicateReminder
+    case invalidFields, duplicateTag, duplicateAnimalID, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate, invalidDisposition, inactiveAnimal, invalidFarmCost, duplicateCost, invalidReportPeriod, invalidListing, duplicateListing, missingListing, invalidOrder, insufficientStock, invalidDemoProfile, invalidProcedure, duplicateProcedure, invalidReminder, missingReminder, duplicateReminder
     var errorDescription: String? {
         switch self {
         case .invalidFields: "Enter a tag, breed and valid positive weight."
         case .duplicateTag: "An animal with this tag already exists."
+        case .duplicateAnimalID: "An animal with this record identifier already exists."
         case .missingPig: "This animal no longer exists."
         case .futureDate: "The date cannot be in the future."
         case .invalidVaccination: "Enter a vaccine type and a valid administration date."
