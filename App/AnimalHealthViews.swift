@@ -46,7 +46,7 @@ struct VaccinationForm: View {
             Section("Notes") { TextField(language.text("Notes (optional)", "Maelezo (si lazima)"), text: $notes, axis: .vertical).lineLimit(3...5) }
             if let error { Section { Text(error).foregroundStyle(.red) } }
             Section { Text("Record supplied values only. This demo does not recommend doses or calculate safe withdrawal periods.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle(language.text("Record vaccination", "Rekodi chanjo")).navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Record vaccination", "Rekodi chanjo")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
@@ -142,7 +142,7 @@ struct MedicationForm: View {
             }
             if let error { Section { Text(error).foregroundStyle(.red) } }
             Section { Text("Record supplied values only. This demo does not recommend treatment or determine safe withdrawal periods.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle(language.text("Record medication", "Rekodi dawa")).navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Record medication", "Rekodi dawa")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
@@ -211,7 +211,7 @@ struct DewormingForm: View {
             }
             if let error { Text(error).foregroundStyle(.red) }
             Section { Text("Record supplied values only. Next deworming dates are not calculated by this demo.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle(language.text("Record deworming", "Rekodi dawa ya minyoo")).navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Record deworming", "Rekodi dawa ya minyoo")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
@@ -243,7 +243,7 @@ struct HealthCheckForm: View {
             }
             if let error { Text(error).foregroundStyle(.red) }
             Section { Text("Observations are not a diagnosis. Consult a qualified veterinarian for assessment.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle(language.text("Record health check", "Rekodi uchunguzi wa afya")).navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Record health check", "Rekodi uchunguzi wa afya")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
@@ -305,7 +305,7 @@ struct HealthView: View {
                 }
             }
             Section { Text("Recorded observations do not establish an animal's health or treatment status.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle(language.text("Animal health", "Afya ya wanyama"))
+        }.navigationTitle(language.text("Animal health", "Afya ya wanyama")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -373,7 +373,7 @@ struct FarmActivityTimelineView: View {
                             }
                         }
                     } label: {
-                        Label(language.text("Filter by date", "Chuja kwa tarehe") + " · " + filter.rawValue, systemImage: "line.3.horizontal.decrease")
+                        Label { Text(language.text("Filter by date", "Chuja kwa tarehe") + " · " + filter.rawValue) } icon: { ReferenceIcons.image("ReferenceFilterIcon", fallback: "line.3.horizontal.decrease") }
                             .font(.subheadline).padding(.horizontal, 16).padding(.vertical, 10)
                             .background(Palette.card, in: Capsule())
                     }.buttonStyle(.plain)
@@ -405,7 +405,7 @@ struct FarmActivityTimelineView: View {
                 Text("Only dated local records are shown. Registration timestamps are not available.").font(.caption).foregroundStyle(.secondary)
             }.padding(14)
         }.background(Palette.background)
-            .navigationTitle(language.text("Recent Farm Activities", "Shughuli za hivi karibuni"))
+            .navigationTitle(language.text("Recent Farm Activities", "Shughuli za hivi karibuni")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
     }
 }

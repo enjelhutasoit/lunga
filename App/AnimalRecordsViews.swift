@@ -51,7 +51,7 @@ struct RecordsView: View {
                 }
             }
         }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Palette.background)
-            .navigationTitle(language.text("Animal records", "Rekodi za wanyama")).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(language.text("Animal records", "Rekodi za wanyama")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar(.visible, for: .navigationBar).searchable(text: $query, prompt: "Search tag, breed or source")
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
@@ -235,7 +235,7 @@ struct PigDetail: View {
                 }
                 }
             }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Palette.background)
-                .navigationTitle(pig.tag).navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(pig.tag).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
                 .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
                 .sheet(item: $entry) { item in
                 NavigationStack {
@@ -304,7 +304,7 @@ struct RegistrationView: View {
                 TextField("Initial observations", text: $healthNotes, axis: .vertical).lineLimit(3...5)
             }
             if let error { Section { Text(error).foregroundStyle(.red) } }
-        }.navigationTitle(language.text("Register animal", "Sajili mnyama")).navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Register animal", "Sajili mnyama")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) } }
     }
     private func save() {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — visual parity candidate
+
+- Screenshot-led dashboard, onboarding, recent farm activity timeline, animal profile, marketplace and checkout redesign.
+- Reference colors, shared rounded cards and actions, four native tabs and feature navigation.
+- Optional local import of 13 reference assets from an authorized APK/XAPK, with native fallbacks.
+- Existing farm operations, local listing states and simulated checkout preserved; no backend or domain schema changes.
+- Asset importer verified against the supplied XAPK (two PNGs, eleven SVGs); simulator compilation, screenshot comparison, accessibility and full regression tests pending. CI remains disabled.
+
 ## 1.0.0 — release candidate
 
 ### Fixed

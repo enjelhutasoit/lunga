@@ -104,7 +104,7 @@ struct FarmRemindersView: View {
                 }
             }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(language.text("Farm reminders", "Vikumbusho vya shamba"))
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Farm reminders", "Vikumbusho vya shamba")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Add reminder", systemImage: "plus") }.disabled(syncing) } }
             .sheet(isPresented: $add, onDismiss: { refresh(requestPermission: false) }) {
                 NavigationStack { FarmReminderForm(initialFarmID: farmID ?? Farm.demo.id) }
@@ -157,7 +157,7 @@ struct FarmReminderForm: View {
             DatePicker(language.text("Due date and time", "Tarehe na saa ya mwisho"), selection: $due, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
             if let error { Text(error).foregroundStyle(.red) }
             Section { Text("Choose your own task date. The app does not calculate veterinary schedules.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle(language.text("New reminder", "Kikumbusho kipya")).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("New reminder", "Kikumbusho kipya")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

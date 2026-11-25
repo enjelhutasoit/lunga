@@ -30,7 +30,7 @@ struct ReproductionOverview: View {
                     }
                 }
             }
-        }.navigationTitle(language.text("Reproduction", "Uzazi"))
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Reproduction", "Uzazi")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -61,7 +61,7 @@ struct ReproductionHistory: View {
                     ForEach(records) { record in ReproductionRow(record: record) }
                 }
                 Section { Text("Records are observations and historical entries, not reproductive predictions or treatment recommendations.").font(.caption).foregroundStyle(.secondary) }
-            }.navigationTitle(pig.tag + " · Reproduction")
+            }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(pig.tag + " · Reproduction").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
                 .sheet(item: $entry) { kind in NavigationStack { ReproductionForm(pig: pig, kind: kind) } }
         } else {
             ContentUnavailableView("Animal unavailable", systemImage: "questionmark.folder")
@@ -154,7 +154,7 @@ struct ReproductionForm: View {
                 }
             }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(kind.rawValue).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(kind.rawValue).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }

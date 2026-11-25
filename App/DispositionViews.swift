@@ -73,7 +73,7 @@ struct DispositionForm: View {
             }
             Section { Text("This removes the animal from active inventory and preserves its history. This demo does not support reversing the record.").font(.caption).foregroundStyle(.secondary) }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(isSale ? "Record sale" : "Record death").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(isSale ? "Record sale" : "Record death").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi")) { confirm = true } }
@@ -118,7 +118,7 @@ struct FarmDispositionHistory: View {
                     }
                 }
             }
-        }.navigationTitle(status == .sold ? "Sales records" : "Death records")
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(status == .sold ? "Sales records" : "Death records").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
     }
 }
 

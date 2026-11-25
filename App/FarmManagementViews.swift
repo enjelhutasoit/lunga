@@ -41,7 +41,7 @@ struct FarmListView: View {
                     }
                 }
             }
-        }.navigationTitle(language.text("Farms", "Mashamba"))
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Farms", "Mashamba")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label(language.text("Add farm", "Ongeza shamba"), systemImage: "plus") } } }
             .sheet(isPresented: $add) { NavigationStack { FarmForm() } }
     }
@@ -91,7 +91,7 @@ struct FarmForm: View {
                 }
             }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(existing == nil ? "Add farm" : "Edit farm").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(existing == nil ? "Add farm" : "Edit farm").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
@@ -152,7 +152,7 @@ struct FarmDetailView: View {
                     }
                     NavigationLink { FarmReportView(farmID: farmID) } label: { Label(language.text("Farm statistics", "Takwimu za shamba"), systemImage: "chart.bar") }
                 }
-            }.navigationTitle(farm.name)
+            }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(farm.name).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
                 .toolbar { ToolbarItem(placement: .primaryAction) { Button(language.text("Edit", "Hariri")) { edit = true } } }
                 .sheet(isPresented: $edit) { NavigationStack { FarmForm(existing: farm) } }
                 .sheet(isPresented: $addRoom) { NavigationStack { RoomForm(farmID: farmID) } }
@@ -170,7 +170,7 @@ struct RoomForm: View {
         Form {
             TextField("Room name or number", text: $name)
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(language.text("Add room", "Ongeza chumba")).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Add room", "Ongeza chumba")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save) }
@@ -202,7 +202,7 @@ struct FarmAnimalsView: View {
                     }
                 }
             }
-        }.navigationTitle(title)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
     }
 }
 struct FarmReportView: View {
@@ -235,7 +235,7 @@ struct FarmReportView: View {
                 NavigationLink { FarmDispositionHistory(farmID: farmID, status: .deceased) } label: { Text("Death records") }
             }
             Section { Text("Counts are based on the current or last assigned farm. Sales are recorded gross receipts, not profit. Mortality rates are not calculated. Purchases and other expenses are available in the financial summary.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle(language.text("Farm statistics", "Takwimu za shamba"))
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Farm statistics", "Takwimu za shamba")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
     }
 }
 struct AnimalMovementForm: View {
@@ -261,7 +261,7 @@ struct AnimalMovementForm: View {
             }
             Section(language.text("Destination", "Mahali panapoelekezwa")) { FarmDestinationPicker(farmID: $farmID, roomID: $roomID) }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(language.text("Move animal", "Hamisha mnyama")).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Move animal", "Hamisha mnyama")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save) }
@@ -292,7 +292,7 @@ struct AnimalMovementHistory: View {
                     }.font(.subheadline)
                 }
             }
-        }.navigationTitle(language.text("Movement history", "Historia ya uhamisho"))
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Movement history", "Historia ya uhamisho")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
     }
 }
 

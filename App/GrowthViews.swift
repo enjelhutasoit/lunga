@@ -51,7 +51,7 @@ struct AnimalProfileForm: View {
                 Text("Identity, birth date and sex are preserved. Use weight records or animal movement to change weight and location.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-        }.navigationTitle(language.text("Edit animal", "Hariri mnyama")).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Edit animal", "Hariri mnyama")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
@@ -92,7 +92,7 @@ struct WeightEntryForm: View {
                 Text("One measurement per day. The latest dated measurement determines the displayed weight.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-        }.navigationTitle(language.text("Record weight", "Rekodi uzito")).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Record weight", "Rekodi uzito")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
@@ -158,7 +158,7 @@ struct WeightHistoryView: View {
                         }
                     }
                 }
-            }.navigationTitle(language.text("Weight history", "Historia ya uzito"))
+            }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Weight history", "Historia ya uzito")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
                 .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label(language.text("Record weight", "Rekodi uzito"), systemImage: "plus") }.disabled(pig.status != .active) } }
                 .sheet(isPresented: $add) { NavigationStack { WeightEntryForm(pig: pig) } }
         } else {

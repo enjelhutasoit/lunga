@@ -162,7 +162,7 @@ struct DemoSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section(language.text("About this demo", "Kuhusu majaribio haya")) {
-                LabeledContent(language.text("Version", "Toleo"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0")
+                LabeledContent(language.text("Version", "Toleo"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0")
                 Text(language.text("Records are shared within this installation. Local profiles are not security boundaries. No credentials or backend services are used.", "Rekodi zinashirikiwa ndani ya usakinishaji huu. Wasifu wa ndani hautoi ulinzi wa ufikiaji. Hakuna taarifa za kuingia wala huduma za seva."))
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -171,7 +171,7 @@ struct DemoSettingsView: View {
                     .disabled(store.loadWarning != nil)
             }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(language.text("Profile and settings", "Wasifu na mipangilio"))
+        }.navigationTitle(language.text("Profile and settings", "Wasifu na mipangilio")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .sheet(isPresented: $edit) {
                 if let profile = store.herd.demoPreferences.profile {
                     NavigationStack { DemoProfileForm(profile: profile) }
@@ -206,7 +206,7 @@ struct DemoProfileForm: View {
                 TextField(language.text("Farm role (optional)", "Jukumu shambani (si lazima)"), text: $role)
             }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(language.text("Edit profile", "Hariri wasifu")).navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Edit profile", "Hariri wasifu")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

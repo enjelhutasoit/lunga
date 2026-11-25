@@ -63,7 +63,7 @@ struct MarketplaceView: View {
                 }.padding(14)
             }
         }.background(Palette.background)
-            .navigationTitle(language.text("Marketplace", "Soko")).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(language.text("Marketplace", "Soko")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
             .safeAreaInset(edge: .bottom) {
                 if mode == .sell {
@@ -92,7 +92,7 @@ struct MarketplaceView: View {
         Button { mode = value } label: {
             VStack(spacing: 10) {
                 Text(title).font(.subheadline.weight(.semibold)).tracking(1)
-                    .foregroundStyle(mode == value ? Color.white : Color.black.opacity(0.65))
+                    .foregroundStyle(mode == value ? Color.white : Color.white.opacity(0.75))
                 Rectangle().fill(mode == value ? Color.white : Color.clear).frame(height: 2)
             }.frame(maxWidth: .infinity).padding(.top, 12)
         }.buttonStyle(.plain).accessibilityAddTraits(mode == value ? [.isSelected] : [])
@@ -103,7 +103,7 @@ struct MarketplaceView: View {
             ReferenceCard {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) {
-                        Image(systemName: "wallet.bifold").font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
+                        ReferenceIcons.image("ReferenceWalletIcon", fallback: "wallet.bifold").resizable().scaledToFit().frame(width: 30, height: 30).foregroundStyle(.secondary).accessibilityHidden(true)
                         saleTotalLabel
                         Spacer(minLength: 8)
                         salesHistoryLink
@@ -122,7 +122,7 @@ struct MarketplaceView: View {
                         }
                     }
                 } label: {
-                    Label("Filter", systemImage: "line.3.horizontal.decrease")
+                    Label { Text("Filter") } icon: { ReferenceIcons.image("ReferenceFilterIcon", fallback: "line.3.horizontal.decrease") }
                         .font(.subheadline).padding(.horizontal, 18).padding(.vertical, 9)
                         .background(Palette.card, in: Capsule())
                 }.buttonStyle(.plain)
@@ -243,7 +243,7 @@ struct MarketSalesHistoryView: View {
                     }
                 }
             }
-        }.navigationTitle("Sales history").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle("Sales history").navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -288,7 +288,7 @@ struct MyAnimalListingsView: View {
                 }
             }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(language.text("My listings", "Matangazo yangu"))
+        }.navigationTitle(language.text("My listings", "Matangazo yangu")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Add listing", systemImage: "plus") } } }
             .sheet(isPresented: $add) { NavigationStack { AnimalListingForm() } }
             .confirmationDialog("Remove this local listing?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { id in
@@ -325,7 +325,7 @@ struct AnimalListingForm: View {
             }
             Section { Text("This is a local draft listing. Nothing is sent to a server or shared with other users.").font(.caption).foregroundStyle(.secondary) }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(language.text("List animal", "Tangaza mnyama")).navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("List animal", "Tangaza mnyama")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold).disabled(eligible.isEmpty) }
@@ -404,7 +404,7 @@ struct DemoCheckoutView: View {
                 }
             }.padding(12)
         }.background(Palette.background)
-            .navigationTitle(language.text("Demo checkout", "Malipo ya majaribio")).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(language.text("Demo checkout", "Malipo ya majaribio")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Done", "Maliza")) { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
                 Button { confirm = true } label: { ReferenceCTA(title: "Place Demo Order", icon: "cart") }
@@ -452,7 +452,7 @@ struct DemoOrderHistoryView: View {
                     Text(order.date.formatted(date: .abbreviated, time: .shortened) + " · Simulated")
                 }
             }
-        }.navigationTitle(language.text("Demo orders", "Oda za majaribio")).navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Demo orders", "Oda za majaribio")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Done", "Maliza")) { dismiss() } } }
     }
 }
