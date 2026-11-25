@@ -28,3 +28,31 @@ final class HerdTests: XCTestCase {
         XCTAssertThrowsError(try herd.vaccinate(pigID: herd.pigs[0].id, record: Vaccination(name: "Sample", date: .now.addingTimeInterval(3600), notes: ""))) { XCTAssertEqual($0 as? FarmError, .futureDate) }
     }
 }
+
+extension HerdTests {
+    func testOptionalRegistrationMetadataRoundTrip() throws {
+        var herd = Herd()
+        try herd.add(Pig(tag: "A", breed: "Duroc", sex: .male, birthDate: .now, weight: 12, source: " Local farm ", sireTag: " ", damTag: "D-01", healthNotes: " Observed "))
+        let pig = try XCTUnwrap(herd.pigs.first)
+        XCTAssertEqual(pig.source, "Local farm")
+        XCTAssertNil(pig.sireTag)
+        XCTAssertEqual(pig.damTag, "D-01")
+        XCTAssertEqual(pig.healthNotes, "Observed")
+        XCTAssertEqual(try JSONDecoder().decode(Herd.self, from: JSONEncoder().encode(herd)), herd)
+    }
+    func testLegacyRecordDecodesWithoutMetadata() throws {
+        let data = try JSONEncoder().encode(Herd.sample)
+        let decoded = try JSONDecoder().decode(Herd.self, from: data)
+        XCTAssertNil(decoded.pigs[0].source)
+        XCTAssertNil(decoded.pigs[0].damTag)
+    }
+    func testSearchAndVaccinationFilters() throws {
+        var herd = Herd.sample
+        XCTAssertEqual(herd.records(matching: "  duroc ").map(\.tag), ["PG-003"])
+        XCTAssertEqual(herd.records(filter: .withRecord).count, 1)
+        XCTAssertEqual(herd.records(filter: .withoutRecord).count, 3)
+        try herd.add(Pig(tag: "PG-000", breed: "Duroc", sex: .male, birthDate: .now, weight: 10, source: "Local farm"))
+        XCTAssertEqual(herd.records(matching: "local", filter: .withoutRecord).map(\.tag), ["PG-000"])
+        XCTAssertEqual(herd.records().first?.tag, "PG-000")
+    }
+}

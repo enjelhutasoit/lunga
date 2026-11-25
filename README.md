@@ -5,8 +5,8 @@ Independent native iOS livestock record management prototype. Not affiliated wit
 ## Demo flow
 
 1. Open Farm overview to see herd totals.
-2. Register a pig with a unique tag, breed, sex, birth date and weight.
-3. Find the animal in Records using its tag.
+2. Register a pig with a unique tag, breed, sex, birth date and weight. Optionally add source, family tags and initial health observations.
+3. Find the animal in Records by tag, breed or source, and filter by recorded vaccinations.
 4. Open its profile and record a sample vaccination.
 5. Return to Home and observe updated counts. Restart the app to check persistence.
 
@@ -22,3 +22,5 @@ Independent native iOS livestock record management prototype. Not affiliated wit
 - Scope informed by the uploaded Android package layout names for dashboard, farm animal records, animal registration and vaccination. Screen design and field behavior are independent choices, not verified Android parity.
 - No real backend, authentication, notifications, sync, commerce, analytics, clinical recommendations, or production data handling. iPad layout and simulator runtime require validation on macOS.
 - No official branding or third-party assets. Do not describe this as a finished or authorized LUNGA port.
+
+Registration sections are inspired by the Android layout names for basic, source, family and health information. Specific fields and filter behavior are independent demo design decisions, not verified Android business rules. Existing local records remain readable when optional fields are absent.
