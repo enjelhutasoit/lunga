@@ -294,3 +294,103 @@ struct HealthView: View {
     }
 }
 
+
+
+private enum ActivityDateFilter: String, CaseIterable, Hashable {
+    case all = "All", today = "Today", week = "This week", month = "This month"
+
+    func includes(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> Bool {
+        switch self {
+        case .all: return true
+        case .today: return calendar.isDate(date, inSameDayAs: now)
+        case .week:
+            guard let period = calendar.dateInterval(of: .weekOfYear, for: now) else { return false }
+            return date >= period.start && date < period.end
+        case .month:
+            guard let period = calendar.dateInterval(of: .month, for: now) else { return false }
+            return date >= period.start && date < period.end
+        }
+    }
+}
+
+private struct FarmActivityEntry: Identifiable {
+    let id: String
+    let pigID: UUID
+    let tag: String
+    let date: Date
+    let operation: String
+    let summary: String
+}
+
+struct FarmActivityTimelineView: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.demoLanguage) private var language
+    @State private var filter: ActivityDateFilter = .all
+
+    private var entries: [FarmActivityEntry] {
+        var result: [FarmActivityEntry] = store.herd.healthActivity.map {
+            FarmActivityEntry(id: "health-\($0.pigID)-\($0.id)-\($0.kind.rawValue)", pigID: $0.pigID, tag: $0.tag, date: $0.date, operation: $0.kind.rawValue, summary: $0.summary)
+        }
+        for pig in store.herd.pigs {
+            func add(_ id: UUID, _ date: Date, _ operation: String, _ summary: String) {
+                result.append(FarmActivityEntry(id: "\(pig.id)-\(operation)-\(id)", pigID: pig.id, tag: pig.tag, date: date, operation: operation, summary: summary))
+            }
+            for item in pig.reproduction { add(item.id, item.date, item.details.kind.rawValue, "Reproduction record added") }
+            for item in pig.movements { add(item.id, item.date, "Animal movement", "Movement recorded") }
+            for item in pig.weights { add(item.id, item.date, "Weight", item.kilograms.formatted() + " kg") }
+            for item in pig.procedures { add(item.id, item.date, item.kind.rawValue, item.description) }
+            if let item = pig.disposition { add(pig.id, item.date, item.details.status.rawValue, "Disposition recorded") }
+        }
+        return result.filter { filter.includes($0.date) }.sorted {
+            $0.date == $1.date ? $0.id < $1.id : $0.date > $1.date
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Menu {
+                        ForEach(ActivityDateFilter.allCases, id: \.self) { item in
+                            Button { filter = item } label: {
+                                if item == filter { Label(item.rawValue, systemImage: "checkmark") }
+                                else { Text(item.rawValue) }
+                            }
+                        }
+                    } label: {
+                        Label(language.text("Filter by date", "Chuja kwa tarehe") + " · " + filter.rawValue, systemImage: "line.3.horizontal.decrease")
+                            .font(.subheadline).padding(.horizontal, 16).padding(.vertical, 10)
+                            .background(Palette.card, in: Capsule())
+                    }.buttonStyle(.plain)
+                    Spacer(minLength: 0)
+                }
+                NavigationLink { RecordsView() } label: {
+                    ActionRow(title: language.text("Animal records", "Rekodi za wanyama"), subtitle: language.text("Browse and register animals", "Vinjari na sajili wanyama"), icon: "tag")
+                }.buttonStyle(.plain)
+                if entries.isEmpty {
+                    ContentUnavailableView("No matching activities", systemImage: "calendar")
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(entries) { item in
+                            NavigationLink { PigDetail(id: item.pigID) } label: {
+                                HStack(alignment: .center, spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        LabeledContent("Recording Date", value: item.date.formatted(date: .abbreviated, time: .omitted))
+                                        LabeledContent("Farm Operation", value: item.operation)
+                                        LabeledContent("Tag ID", value: item.tag)
+                                        LabeledContent("Status", value: item.summary)
+                                    }.font(.subheadline)
+                                    Image(systemName: "chevron.right").foregroundStyle(Palette.green).accessibilityHidden(true)
+                                }.padding(14)
+                            }.buttonStyle(.plain)
+                            Divider()
+                        }
+                    }.background(Palette.card, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
+                }
+                Text("Only dated local records are shown. Registration timestamps are not available.").font(.caption).foregroundStyle(.secondary)
+            }.padding(14)
+        }.background(Palette.background)
+            .navigationTitle(language.text("Recent Farm Activities", "Shughuli za hivi karibuni"))
+            .navigationBarTitleDisplayMode(.inline)
+    }
+}

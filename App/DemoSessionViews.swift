@@ -47,7 +47,7 @@ struct DemoEntryView: View {
     init(preferences: DemoPreferences) {
         self.preferences = preferences
         _language = State(initialValue: preferences.language)
-        _step = State(initialValue: preferences.hasCompletedOnboarding ? 2 : 0)
+        _step = State(initialValue: preferences.hasCompletedOnboarding ? 3 : 0)
         _name = State(initialValue: preferences.profile?.displayName ?? "")
         _role = State(initialValue: preferences.profile?.farmRole ?? "")
     }
@@ -55,54 +55,68 @@ struct DemoEntryView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    Label("PigFarm", systemImage: "leaf.fill")
-                        .font(.largeTitle.bold()).foregroundStyle(Palette.green)
-                        .accessibilityAddTraits(.isHeader)
-                    Picker(language.text("Language", "Lugha"), selection: $language) {
-                        ForEach(DemoLanguage.allCases) { item in Text(item.title).tag(item) }
-                    }.pickerStyle(.segmented)
-                    if step == 0 {
-                        intro(icon: "tag", title: language.text("Know your herd", "Fahamu kundi lako"), message: language.text("Register animals and follow health, weight and reproduction records.", "Sajili wanyama na fuatilia rekodi za afya, uzito na uzazi."))
-                    } else if step == 1 {
-                        intro(icon: "chart.bar", title: language.text("Manage your farm", "Simamia shamba lako"), message: language.text("Organize farm rooms, record costs and export local reports.", "Panga vyumba vya shamba, rekodi gharama na hamisha ripoti za ndani."))
-                    } else {
-                        intro(icon: "person.crop.circle", title: language.text("Enter demo workspace", "Ingia kwenye eneo la majaribio"), message: language.text("Create a local display profile. No password or online account is required.", "Unda wasifu wa ndani. Hakuna nenosiri wala akaunti ya mtandaoni inayohitajika."))
-                        VStack(alignment: .leading, spacing: 12) {
-                            TextField(language.text("Display name", "Jina la kuonyesha"), text: $name)
-                                .textContentType(.nickname).textFieldStyle(.roundedBorder)
-                            TextField(language.text("Farm role (optional)", "Jukumu shambani (si lazima)"), text: $role)
-                                .textFieldStyle(.roundedBorder)
-                        }
+                VStack(spacing: 24) {
+                    HStack {
+                        Spacer()
+                        Picker(language.text("Language", "Lugha"), selection: $language) {
+                            ForEach(DemoLanguage.allCases) { item in Text(item.title).tag(item) }
+                        }.pickerStyle(.segmented).frame(maxWidth: 220)
                     }
-                    if let error { Text(error).foregroundStyle(.red) }
-                    if step < 2 {
-                        Button(language.text("Next", "Endelea")) { step += 1 }
-                            .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
-                        Button(language.text("Skip introduction", "Ruka utangulizi")) { step = 2 }
-                            .frame(maxWidth: .infinity)
+                    if step < 3 {
+                        intro(artwork: step == 0 ? "ReferenceFarmOperations" : step == 1 ? "ReferenceFarmRecords" : "ReferenceFarmFinance",
+                              icon: step == 0 ? "house.and.flag" : step == 1 ? "list.bullet.rectangle" : "chart.bar",
+                              title: step == 0 ? language.text("Farm Operations", "Shughuli za shamba") : step == 1 ? language.text("Farm Records", "Rekodi za shamba") : language.text("Farm Finance", "Fedha za shamba"),
+                              message: step == 0 ? language.text("Record your daily farm activities with your phone, including health and livestock records.", "Rekodi shughuli za kila siku za shamba kwa simu yako.") : step == 1 ? language.text("Keep animal, growth and reproduction records in one place.", "Hifadhi rekodi za wanyama, ukuaji na uzazi mahali pamoja.") : language.text("Track purchases, expenses and recorded sales.", "Fuatilia manunuzi, gharama na mauzo yaliyorekodiwa."))
+                            .padding(.top, 60)
+                        HStack(spacing: 8) {
+                            ForEach(0..<3) { index in
+                                Capsule().fill(step == index ? Palette.farmAccent : Color.secondary.opacity(0.25))
+                                    .frame(width: step == index ? 22 : 8, height: 8)
+                            }
+                        }.accessibilityLabel("Page \(step + 1) of 3")
                     } else {
-                        Button(language.text("Enter demo", "Ingia kwenye majaribio")) {
-                            enter(name: name, role: role)
-                        }.buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
+                        intro(artwork: "ReferenceFarmRecords", icon: "person.crop.circle",
+                              title: language.text("Enter demo workspace", "Ingia kwenye eneo la majaribio"),
+                              message: language.text("Create a local display profile. No password or online account is required.", "Unda wasifu wa ndani. Hakuna nenosiri wala akaunti ya mtandaoni inayohitajika."))
+                        ReferenceCard {
+                            VStack(alignment: .leading, spacing: 14) {
+                                TextField(language.text("Display name", "Jina la kuonyesha"), text: $name).textContentType(.nickname)
+                                Divider()
+                                TextField(language.text("Farm role (optional)", "Jukumu shambani (si lazima)"), text: $role)
+                            }.font(.body)
+                        }
+                        if let error { Text(error).foregroundStyle(.red) }
+                        Text(language.text("Local simulation only. Signing in or out does not secure, isolate or delete farm records. Use fictional profile information.", "Ni majaribio ya ndani tu. Tumia taarifa za mfano."))
+                            .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }
+                }.padding(24).frame(maxWidth: .infinity)
+            }
+            .background(Palette.background)
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 12) {
+                    if step < 3 {
+                        Button { step += 1 } label: { ReferenceCTA(title: language.text("Next", "Endelea")) }.buttonStyle(.plain)
+                        Button(language.text("Skip introduction", "Ruka utangulizi")) { step = 3 }
+                    } else {
+                        Button { enter(name: name, role: role) } label: { ReferenceCTA(title: language.text("Enter demo", "Ingia kwenye majaribio")) }.buttonStyle(.plain)
                         Button(language.text("Use sample profile", "Tumia wasifu wa mfano")) {
                             enter(name: language.text("Demo Farmer", "Mkulima wa Mfano"), role: "")
-                        }.frame(maxWidth: .infinity)
+                        }
                     }
-                    Text(language.text("Local simulation only. Signing in or out does not secure, isolate or delete farm records. Use fictional profile information.", "Ni majaribio ya ndani tu. Kuingia au kutoka hakulindi, hakutengi wala kufuta rekodi za shamba. Tumia taarifa za mfano."))
-                        .font(.caption).foregroundStyle(.secondary)
-                }.padding(24)
+                }.padding(.horizontal, 24).padding(.vertical, 12).background(Palette.background)
             }
-            .navigationTitle(language.text("Welcome", "Karibu"))
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
         }.environment(\.locale, language.locale)
     }
 
-    private func intro(icon: String, title: String, message: String) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: icon).font(.system(size: 44)).foregroundStyle(Palette.green).accessibilityHidden(true)
-            Text(title).font(.title.bold()).accessibilityAddTraits(.isHeader)
-            Text(message).font(.body).foregroundStyle(.secondary)
+    private func intro(artwork: String, icon: String, title: String, message: String) -> some View {
+        VStack(spacing: 24) {
+            ReferenceArtwork(name: artwork, fallback: icon)
+                .frame(maxWidth: 250).frame(height: 180).accessibilityHidden(true)
+            Text(title).font(.title2.bold()).foregroundStyle(Palette.green)
+                .multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+            Text(message).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
