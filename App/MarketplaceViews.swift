@@ -136,7 +136,8 @@ struct AnimalListingForm: View {
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var pigID: UUID?
-    @State private var amount = "", description = ""
+    @State private var amount = ""
+    @State private var description = ""
     @State private var error: String?
     private var eligible: [Pig] {
         store.herd.records(status: .active).filter { pig in !store.herd.listings.contains(where: { $0.pigID == pig.id }) }

@@ -57,7 +57,10 @@ struct FarmCostForm: View {
     let farmID: UUID
     let kind: FarmCostKind
     @State private var date = Date.now
-    @State private var description = "", amount = "", supplier = "", notes = ""
+    @State private var description = ""
+    @State private var amount = ""
+    @State private var supplier = ""
+    @State private var notes = ""
     @State private var error: String?
     var body: some View {
         Form {
@@ -179,6 +182,8 @@ enum FarmReportPDF {
                     .font: font, .foregroundColor: color, .paragraphStyle: paragraph
                 ])
             }
+            
+            @MainActor
             func startPage() {
                 context.beginPage()
                 page += 1

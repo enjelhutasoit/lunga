@@ -39,8 +39,13 @@ struct DispositionForm: View {
     let pig: Pig
     let status: AnimalStatus
     @State private var date = Date.now
-    @State private var amount = "", reason = "", details = "", buyerName = "", buyerPhone = ""
-    @State private var deathType = "", disease = ""
+    @State private var amount = ""
+    @State private var  reason = ""
+    @State private var  details = ""
+    @State private var buyerName = ""
+    @State private var buyerPhone = ""
+    @State private var deathType = ""
+    @State private var disease = ""
     @State private var error: String?
     @State private var confirm = false
     private var isSale: Bool { status == .sold }

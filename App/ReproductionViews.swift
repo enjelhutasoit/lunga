@@ -108,9 +108,17 @@ struct ReproductionForm: View {
     let kind: ReproductionKind
     @State private var date = Date.now
     @State private var observation: Bool?
-    @State private var type = "", boarID = "", source = "", sourcePhone = ""
-    @State private var alive = "", dead = "0", mummified = "0", weight = ""
-    @State private var piglets = "", breed = "", crossBreed = ""
+    @State private var type = ""
+    @State private var boarID = ""
+    @State private var source = ""
+    @State private var sourcePhone = ""
+    @State private var alive = ""
+    @State private var dead = "0"
+    @State private var mummified = "0"
+    @State private var weight = ""
+    @State private var piglets = ""
+    @State private var breed = ""
+    @State private var crossBreed = ""
     @State private var error: String?
     var body: some View {
         Form {

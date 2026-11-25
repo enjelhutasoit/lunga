@@ -14,8 +14,14 @@ struct VaccinationForm: View {
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
-    @State private var name = "", notes = "", quantity = "", withdrawal = ""
-    @State private var reason = "", vetName = "", vetPhone = "", cost = ""
+    @State private var name = ""
+    @State private var notes = ""
+    @State private var quantity = ""
+    @State private var withdrawal = ""
+    @State private var reason = ""
+    @State private var vetName = ""
+    @State private var vetPhone = ""
+    @State private var cost = ""
     @State private var date = Date.now
     @State private var hasExpiry = false
     @State private var expiry = Date.now
@@ -91,8 +97,13 @@ struct MedicationForm: View {
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
-    @State private var drug = "", disease = "", duration = "", quantity = "", withdrawal = ""
-    @State private var vetName = "", vetPhone = ""
+    @State private var drug = ""
+    @State private var disease = ""
+    @State private var duration = ""
+    @State private var quantity = ""
+    @State private var withdrawal = ""
+    @State private var vetName = ""
+    @State private var vetPhone = ""
     @State private var date = Date.now
     @State private var hasExpiry = false
     @State private var expiry = Date.now
@@ -202,7 +213,9 @@ struct HealthCheckForm: View {
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
     @State private var date = Date.now
-    @State private var symptoms = "", temperature = "", comment = ""
+    @State private var symptoms = ""
+    @State private var temperature = ""
+    @State private var comment = ""
     @State private var error: String?
     var body: some View {
         Form {
