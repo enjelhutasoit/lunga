@@ -7,6 +7,7 @@ import VisionKit
 import AVFoundation
 import Observation
 import UniformTypeIdentifiers
+import UserNotifications
 
 @main struct PigFarmApp: App {
     @State private var store = FarmStore()
@@ -100,6 +101,28 @@ import UniformTypeIdentifiers
         next.leaveDemo()
         try save(next)
     }
+    func recordProcedure(_ id: UUID, procedure: LivestockProcedure) throws {
+        var next = herd
+        try next.recordProcedure(pigID: id, procedure: procedure)
+        try save(next)
+    }
+    func addReminder(_ reminder: FarmReminder) throws {
+        var next = herd
+        try next.addReminder(reminder)
+        try save(next)
+    }
+    func completeReminder(id: UUID) throws {
+        var next = herd
+        try next.completeReminder(id: id)
+        try save(next)
+        FarmReminderNotifications.cancel(id: id)
+    }
+    func removeReminder(id: UUID) throws {
+        var next = herd
+        try next.removeReminder(id: id)
+        try save(next)
+        FarmReminderNotifications.cancel(id: id)
+    }
     private func save(_ next: Herd) throws {
         if let loadWarning { throw NSError(domain: "FarmStore", code: 1, userInfo: [NSLocalizedDescriptionKey: loadWarning]) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -160,6 +183,9 @@ struct Dashboard: View {
                     VStack(spacing: 12) { metrics }
                 }
                 Text(language.text("Farm activities", "Shughuli za shamba")).font(.title2.bold())
+                NavigationLink { FarmRemindersView(farmID: nil) } label: {
+                    ActionRow(title: language.text("Farm reminders", "Vikumbusho vya shamba"), subtitle: language.text("Plan and complete farm tasks", "Panga na kamilisha kazi za shamba"), icon: "bell")
+                }.buttonStyle(.plain)
                 Button { tab = .market } label: {
                     ActionRow(title: language.text("Marketplace", "Soko"), subtitle: language.text("Local listings and simulated product orders", "Matangazo ya ndani na oda za majaribio"), icon: "cart")
                 }.buttonStyle(.plain)
@@ -354,6 +380,11 @@ struct PigDetail: View {
                         NavigationLink { ReproductionHistory(pigID: pig.id) } label: {
                             LabeledContent("Reproduction records", value: pig.reproduction.count.formatted())
                         }
+                    }
+                }
+                Section("Livestock procedures") {
+                    NavigationLink { LivestockProceduresView(pigID: pig.id) } label: {
+                        LabeledContent("Procedure and feeding records", value: pig.procedures.count.formatted())
                     }
                 }
                 Section("Farm and room") {
@@ -1045,6 +1076,9 @@ struct FarmDetailView: View {
                         LabeledContent("Unassigned animals", value: store.herd.animals(in: farmID, roomID: nil).count.formatted())
                     }
                     Button { addRoom = true } label: { Label("Add room", systemImage: "plus.circle") }
+                }
+                Section("Farm tasks") {
+                    NavigationLink { FarmRemindersView(farmID: farmID) } label: { Label("Farm reminders", systemImage: "bell") }
                 }
                 Section("Finances") {
                     NavigationLink { FarmCostsView(farmID: farmID) } label: { Label("Purchases and expenses", systemImage: "cart") }
@@ -2219,6 +2253,240 @@ struct DemoProfileForm: View {
                     Button(language.text("Save", "Hifadhi")) {
                         do { try store.updateDemoProfile(DemoProfile(displayName: name, farmRole: role)); dismiss() }
                         catch FarmError.invalidDemoProfile { error = language.text("Enter a display name.", "Weka jina la kuonyesha.") }
+                        catch { self.error = error.localizedDescription }
+                    }
+                }
+            }
+    }
+}
+
+
+struct LivestockProceduresView: View {
+    @Environment(FarmStore.self) private var store
+    let pigID: UUID
+    @State private var entry: LivestockProcedureKind?
+    private func eligible(_ pig: Pig) -> [LivestockProcedureKind] {
+        LivestockProcedureKind.allCases.filter {
+            ($0 != .castration || pig.sex == .male) && ($0 != .pregnancyLoss || pig.sex == .female)
+        }
+    }
+    var body: some View {
+        if let pig = store.herd.pigs.first(where: { $0.id == pigID }) {
+            List {
+                if pig.status == .active {
+                    Section("Record activity") {
+                        ForEach(eligible(pig)) { kind in
+                            Button { entry = kind } label: { Label(kind.rawValue, systemImage: "plus.circle") }
+                        }
+                    }
+                }
+                Section("History") {
+                    if pig.procedures.isEmpty { Text("No procedure or feeding records").foregroundStyle(.secondary) }
+                    ForEach(pig.procedures.sorted { $0.date > $1.date }) { item in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(item.kind.rawValue).font(.headline)
+                            Text(item.date, style: .date).font(.caption).foregroundStyle(.secondary)
+                            Text(item.description)
+                            if let kg = item.feedKg { LabeledContent("Feed (kg)", value: kg.formatted()) }
+                        }.font(.subheadline).padding(.vertical, 4)
+                    }
+                }
+                Section { Text("Historical entries only. No procedure instructions, dosage guidance or feeding recommendations.").font(.caption).foregroundStyle(.secondary) }
+            }.navigationTitle("Livestock records")
+                .sheet(item: $entry) { kind in NavigationStack { LivestockProcedureForm(pig: pig, kind: kind) } }
+        } else { ContentUnavailableView("Animal not found", systemImage: "tag") }
+    }
+}
+
+struct LivestockProcedureForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let pig: Pig
+    let kind: LivestockProcedureKind
+    @State private var date = Date.now
+    @State private var description = ""
+    @State private var feed = ""
+    @State private var error: String?
+    var body: some View {
+        Form {
+            Section("Animal") {
+                LabeledContent("Animal ID", value: pig.tag)
+                DatePicker("Recorded date", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+            }
+            Section("Recorded details") {
+                TextField("Description or observation", text: $description, axis: .vertical).lineLimit(3...5)
+                if kind == .feeding { TextField("Recorded feed quantity (kg)", text: $feed).keyboardType(.decimalPad) }
+            }
+            Section { Text("Enter what has already occurred. This screen does not recommend treatments or procedures.").font(.caption).foregroundStyle(.secondary) }
+            if let error { Text(error).foregroundStyle(.red) }
+        }.navigationTitle(kind.rawValue).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+            }
+    }
+    private func save() {
+        do {
+            let text = feed.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: Locale.current.decimalSeparator ?? ".", with: ".")
+            let kg = kind == .feeding ? Double(text) : nil
+            try store.recordProcedure(pig.id, procedure: LivestockProcedure(kind: kind, date: date, description: description, feedKg: kg))
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+@MainActor enum FarmReminderNotifications {
+    private static let prefix = "pigfarm.reminder."
+    static func cancel(id: UUID) {
+        let identifiers = [prefix + id.uuidString]
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
+
+    // Refresh only app-owned reminder requests. Never request permission implicitly.
+    static func refresh(herd: Herd, requestPermission: Bool) async throws -> String {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        switch settings.authorizationStatus {
+        case .notDetermined:
+            guard requestPermission else { return "Notifications not enabled. In-app reminders still work." }
+            guard try await center.requestAuthorization(options: [.alert, .sound]) else {
+                return "Notifications denied. In-app reminders still work."
+            }
+        case .denied:
+            return "Notifications disabled in iOS Settings. In-app reminders still work."
+        case .authorized, .provisional, .ephemeral:
+            break
+        @unknown default:
+            return "Notifications unavailable. In-app reminders still work."
+        }
+
+        let existing = await center.pendingNotificationRequests()
+        let desired = herd.pendingReminders()
+        let desiredIDs = Set(desired.map { prefix + $0.id.uuidString })
+        let stale = existing.filter { $0.identifier.hasPrefix(prefix) && !desiredIDs.contains($0.identifier) }.map(\.identifier)
+        center.removePendingNotificationRequests(withIdentifiers: stale)
+        let existingIDs = Set(existing.map(\.identifier))
+        var scheduled = 0
+        for reminder in desired {
+            let interval = reminder.due.timeIntervalSinceNow
+            guard interval > 0 else { continue }
+            let id = prefix + reminder.id.uuidString
+            if !existingIDs.contains(id) {
+                let content = UNMutableNotificationContent()
+                content.title = "PigFarm reminder"
+                content.body = "A farm task is due. Open PigFarm to view it."
+                content.sound = .default
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, interval), repeats: false)
+                try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+            }
+            scheduled += 1
+        }
+        return "\(scheduled) upcoming reminder(s) scheduled. Open reminders again to refresh the next 32."
+    }
+}
+
+struct FarmRemindersView: View {
+    @Environment(FarmStore.self) private var store
+    let farmID: UUID?
+    @State private var add = false
+    @State private var syncing = false
+    @State private var status = ""
+    @State private var error: String?
+    @State private var removing: UUID?
+    private var records: [FarmReminder] {
+        store.herd.reminders.filter { farmID == nil || $0.farmID == farmID }
+            .sorted { $0.due < $1.due }
+    }
+    var body: some View {
+        List {
+            Section("Notifications") {
+                Button("Enable or refresh notifications") { refresh(requestPermission: true) }
+                    .disabled(syncing || store.loadWarning != nil)
+                if syncing { ProgressView() }
+                if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
+                Text("Local notifications are optional. The next 32 future incomplete reminders across all farms are scheduled; open this screen to refresh. Delivery depends on iOS settings.").font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Pending and overdue") {
+                if records.allSatisfy(\.completed) { Text("No pending tasks").foregroundStyle(.secondary) }
+                ForEach(records.filter { !$0.completed }) { item in
+                    VStack(alignment: .leading, spacing: 8) {
+                        reminderLabel(item)
+                        Button("Mark complete") {
+                            mutate { try store.completeReminder(id: item.id) }
+                        }.buttonStyle(.borderless).disabled(syncing)
+                        Button("Remove", role: .destructive) { removing = item.id }.buttonStyle(.borderless).disabled(syncing)
+                    }.padding(.vertical, 4)
+                }
+            }
+            Section("Completed") {
+                if !records.contains(where: \.completed) { Text("No completed tasks").foregroundStyle(.secondary) }
+                ForEach(records.filter(\.completed)) { item in
+                    VStack(alignment: .leading, spacing: 8) {
+                        reminderLabel(item)
+                        Button("Remove", role: .destructive) { removing = item.id }.buttonStyle(.borderless).disabled(syncing)
+                    }
+                }
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+        }.navigationTitle("Farm reminders")
+            .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Add reminder", systemImage: "plus") }.disabled(syncing) } }
+            .sheet(isPresented: $add, onDismiss: { refresh(requestPermission: false) }) {
+                NavigationStack { FarmReminderForm(initialFarmID: farmID ?? Farm.demo.id) }
+            }
+            .onAppear { refresh(requestPermission: false) }
+            .confirmationDialog("Remove this reminder?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { id in
+                Button("Remove", role: .destructive) { mutate { try store.removeReminder(id: id) }; removing = nil }
+                Button("Cancel", role: .cancel) { removing = nil }
+            }
+    }
+    private func reminderLabel(_ item: FarmReminder) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(item.title).font(.headline)
+            Text(store.herd.farm(id: item.farmID)?.name ?? "Unknown farm").font(.subheadline)
+            Text(item.due.formatted(date: .abbreviated, time: .shortened)).font(.caption)
+            if !item.completed && item.due <= .now { Text("Overdue").font(.caption).foregroundStyle(.red) }
+        }
+    }
+    private func mutate(_ action: () throws -> Void) {
+        do { try action(); error = nil; refresh(requestPermission: false) }
+        catch { self.error = error.localizedDescription }
+    }
+    private func refresh(requestPermission: Bool) {
+        guard !syncing, store.loadWarning == nil else { return }
+        syncing = true
+        Task { @MainActor in
+            defer { syncing = false }
+            do {
+                status = try await FarmReminderNotifications.refresh(herd: store.herd, requestPermission: requestPermission)
+            } catch { status = "Notification scheduling failed. In-app reminders are retained."; self.error = error.localizedDescription }
+        }
+    }
+}
+
+struct FarmReminderForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var farmID: UUID
+    @State private var title = ""
+    @State private var due = Date.now.addingTimeInterval(3600)
+    @State private var error: String?
+    init(initialFarmID: UUID) { _farmID = State(initialValue: initialFarmID) }
+    var body: some View {
+        Form {
+            Picker("Farm", selection: $farmID) {
+                ForEach(store.herd.farms) { farm in Text(farm.name).tag(farm.id) }
+            }
+            TextField("Task title", text: $title)
+            DatePicker("Due date and time", selection: $due, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
+            if let error { Text(error).foregroundStyle(.red) }
+            Section { Text("Choose your own task date. The app does not calculate veterinary schedules.").font(.caption).foregroundStyle(.secondary) }
+        }.navigationTitle("New reminder").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        do { try store.addReminder(FarmReminder(farmID: farmID, title: title, due: due)); dismiss() }
                         catch { self.error = error.localizedDescription }
                     }
                 }
