@@ -248,7 +248,7 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
     }
 }
 enum FarmError: LocalizedError, Equatable {
-    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate, invalidDisposition, inactiveAnimal, invalidFarmCost, duplicateCost, invalidReportPeriod, invalidListing, duplicateListing, missingListing, invalidOrder, insufficientStock
+    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate, invalidDisposition, inactiveAnimal, invalidFarmCost, duplicateCost, invalidReportPeriod, invalidListing, duplicateListing, missingListing, invalidOrder, insufficientStock, invalidDemoProfile
     var errorDescription: String? {
         switch self {
         case .invalidFields: "Enter a tag, breed and valid positive weight."
@@ -287,6 +287,7 @@ enum FarmError: LocalizedError, Equatable {
         case .missingListing: "The listing no longer exists."
         case .invalidOrder: "Choose products and valid quantities."
         case .insufficientStock: "A product no longer has enough simulated stock."
+        case .invalidDemoProfile: "Enter a display name."
         }
     }
 }
@@ -371,12 +372,77 @@ struct MarketOrder: Identifiable, Codable, Equatable, Sendable {
     var total: Decimal { lines.reduce(Decimal.zero) { $0 + $1.total } }
 }
 
+enum DemoLanguage: String, Codable, CaseIterable, Sendable, Identifiable {
+    case english = "en"
+    case swahili = "sw"
+    var id: String { rawValue }
+    var title: String { self == .english ? "English" : "Kiswahili" }
+    var locale: Locale { Locale(identifier: self == .english ? "en_TZ" : "sw_TZ") }
+    func text(_ english: String, _ swahili: String) -> String {
+        self == .english ? english : swahili
+    }
+}
+
+struct DemoProfile: Codable, Equatable, Sendable {
+    var displayName: String
+    var farmRole: String? = nil
+
+    func validated() throws -> Self {
+        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { throw FarmError.invalidDemoProfile }
+        let role = farmRole?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return DemoProfile(displayName: name, farmRole: role == "" ? nil : role)
+    }
+}
+
+struct DemoPreferences: Codable, Equatable, Sendable {
+    var language: DemoLanguage = .english
+    private(set) var profile: DemoProfile?
+    private(set) var hasCompletedOnboarding = false
+    private(set) var isSessionActive = false
+
+    mutating func enter(_ profile: DemoProfile) throws {
+        let value = try profile.validated()
+        self.profile = value
+        hasCompletedOnboarding = true
+        isSessionActive = true
+    }
+    mutating func updateProfile(_ profile: DemoProfile) throws {
+        self.profile = try profile.validated()
+    }
+    mutating func leave() { isSessionActive = false }
+}
+
 struct Herd: Codable, Equatable, Sendable {
     private(set) var pigs: [Pig]
     private var farmRecords: [Farm]? = nil
     private var costRecords: [FarmCost]? = nil
     private var listingRecords: [AnimalListing]? = nil
     private var marketOrderRecords: [MarketOrder]? = nil
+    private var demoPreferencesRecord: DemoPreferences? = nil
+    var demoPreferences: DemoPreferences { demoPreferencesRecord ?? DemoPreferences() }
+
+    mutating func enterDemo(profile: DemoProfile, language: DemoLanguage) throws {
+        var next = demoPreferences
+        try next.enter(profile)
+        next.language = language
+        demoPreferencesRecord = next
+    }
+    mutating func updateDemoProfile(_ profile: DemoProfile) throws {
+        var next = demoPreferences
+        try next.updateProfile(profile)
+        demoPreferencesRecord = next
+    }
+    mutating func setDemoLanguage(_ language: DemoLanguage) {
+        var next = demoPreferences
+        next.language = language
+        demoPreferencesRecord = next
+    }
+    mutating func leaveDemo() {
+        var next = demoPreferences
+        next.leave()
+        demoPreferencesRecord = next
+    }
     var listings: [AnimalListing] { listingRecords ?? [] }
     var marketOrders: [MarketOrder] { marketOrderRecords ?? [] }
     var availableListings: [AnimalListing] {
