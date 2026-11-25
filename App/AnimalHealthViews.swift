@@ -1,0 +1,278 @@
+import SwiftUI
+import Charts
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import UIKit
+import VisionKit
+import AVFoundation
+import Observation
+import UniformTypeIdentifiers
+import UserNotifications
+
+struct VaccinationForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let pig: Pig
+    @State private var name = "", notes = "", quantity = "", withdrawal = ""
+    @State private var reason = "", vetName = "", vetPhone = "", cost = ""
+    @State private var date = Date.now
+    @State private var hasExpiry = false
+    @State private var expiry = Date.now
+    @State private var error: String?
+    var body: some View {
+        Form {
+            Section("Animal") { LabeledContent("Animal ID", value: pig.tag) }
+            Section("Vaccination details") {
+                TextField("Vaccine type", text: $name)
+                DatePicker("Date administered", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+                Toggle("Record drug expiry date", isOn: $hasExpiry)
+                if hasExpiry { DatePicker("Drug expiry date", selection: $expiry, displayedComponents: .date) }
+                TextField("Drug quantity (ml)", text: $quantity).keyboardType(.decimalPad)
+                TextField("Withdrawal time (days)", text: $withdrawal).keyboardType(.numberPad)
+                TextField("Reason", text: $reason, axis: .vertical).lineLimit(2...4)
+            }
+            Section("Veterinarian (optional)") {
+                TextField("Vet name", text: $vetName)
+                TextField("Vet phone number", text: $vetPhone).keyboardType(.phonePad)
+                TextField("Vet cost (TZS)", text: $cost).keyboardType(.decimalPad)
+            }
+            Section("Notes") { TextField("Notes (optional)", text: $notes, axis: .vertical).lineLimit(3...5) }
+            if let error { Section { Text(error).foregroundStyle(.red) } }
+            Section { Text("Record supplied values only. This demo does not recommend doses or calculate safe withdrawal periods.").font(.caption).foregroundStyle(.secondary) }
+        }.navigationTitle("Record vaccination").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+            }
+    }
+    private func decimal(_ text: String, error: FarmError) throws -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let separator = Locale.current.decimalSeparator ?? "."
+        guard let value = Double(trimmed.replacingOccurrences(of: separator, with: ".")), value.isFinite else { throw error }
+        return value
+    }
+    private func save() {
+        do {
+            let daysText = withdrawal.trimmingCharacters(in: .whitespacesAndNewlines)
+            let days = Int(daysText)
+            if !daysText.isEmpty && days == nil { throw FarmError.invalidWithdrawal }
+            let record = Vaccination(name: name, date: date, notes: notes,
+                expiryDate: hasExpiry ? expiry : nil,
+                quantityML: try decimal(quantity, error: .invalidQuantity),
+                withdrawalDays: days, reason: reason, vetName: vetName, vetPhone: vetPhone,
+                costTZS: try decimal(cost, error: .invalidCost))
+            try store.vaccinate(pig.id, record)
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+struct VaccinationRow: View {
+    let record: Vaccination
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(record.name).font(.headline)
+            LabeledContent("Administered on", value: record.date.formatted(date: .abbreviated, time: .omitted))
+            if let expiry = record.expiryDate { LabeledContent("Drug expiry date", value: expiry.formatted(date: .abbreviated, time: .omitted)) }
+            if let quantity = record.quantityML { LabeledContent("Drug quantity (ml)", value: quantity.formatted()) }
+            if let days = record.withdrawalDays { LabeledContent("Withdrawal time (days)", value: days.formatted()) }
+            if let reason = record.reason { LabeledContent("Reason", value: reason) }
+            if let vet = record.vetName { LabeledContent("Vet name", value: vet) }
+            if let phone = record.vetPhone { LabeledContent("Vet phone number", value: phone) }
+            if let cost = record.costTZS { LabeledContent("Vet cost (TZS)", value: cost.formatted()) }
+            if !record.notes.isEmpty { Text(record.notes).font(.caption).foregroundStyle(.secondary) }
+        }.font(.subheadline).padding(.vertical, 6)
+    }
+}
+struct MedicationForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let pig: Pig
+    @State private var drug = "", disease = "", duration = "", quantity = "", withdrawal = ""
+    @State private var vetName = "", vetPhone = ""
+    @State private var date = Date.now
+    @State private var hasExpiry = false
+    @State private var expiry = Date.now
+    @State private var error: String?
+    var body: some View {
+        Form {
+            Section("Animal") { LabeledContent("Animal ID", value: pig.tag) }
+            Section("Medication details") {
+                TextField("Drug used", text: $drug)
+                TextField("Disease type", text: $disease)
+                DatePicker("Date of diagnosis", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+                TextField("Drug duration (days)", text: $duration).keyboardType(.numberPad)
+                Toggle("Record drug expiry date", isOn: $hasExpiry)
+                if hasExpiry { DatePicker("Drug expiry date", selection: $expiry, displayedComponents: .date) }
+                TextField("Drug quantity (ml)", text: $quantity).keyboardType(.decimalPad)
+                TextField("Withdrawal time (days)", text: $withdrawal).keyboardType(.numberPad)
+            }
+            Section("Veterinarian (optional)") {
+                TextField("Vet name", text: $vetName)
+                TextField("Vet phone number", text: $vetPhone).keyboardType(.phonePad)
+            }
+            if let error { Section { Text(error).foregroundStyle(.red) } }
+            Section { Text("Record supplied values only. This demo does not recommend treatment or determine safe withdrawal periods.").font(.caption).foregroundStyle(.secondary) }
+        }.navigationTitle("Record medication").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+            }
+    }
+    private func wholeNumber(_ text: String, error: FarmError) throws -> Int? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        guard let number = Int(trimmed) else { throw error }
+        return number
+    }
+    private func volume() throws -> Double? {
+        let trimmed = quantity.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let separator = Locale.current.decimalSeparator ?? "."
+        guard let number = Double(trimmed.replacingOccurrences(of: separator, with: ".")), number.isFinite else { throw FarmError.invalidQuantity }
+        return number
+    }
+    private func save() {
+        do {
+            let record = Medication(drug: drug, disease: disease, date: date,
+                durationDays: try wholeNumber(duration, error: .invalidDuration),
+                expiryDate: hasExpiry ? expiry : nil, quantityML: try volume(),
+                withdrawalDays: try wholeNumber(withdrawal, error: .invalidWithdrawal),
+                vetName: vetName, vetPhone: vetPhone)
+            try store.medicate(pig.id, record)
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+struct MedicationRow: View {
+    let record: Medication
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(record.drug).font(.headline)
+            LabeledContent("Disease type", value: record.disease)
+            LabeledContent("Date of diagnosis", value: record.date.formatted(date: .abbreviated, time: .omitted))
+            if let duration = record.durationDays { LabeledContent("Drug duration (days)", value: duration.formatted()) }
+            if let expiry = record.expiryDate { LabeledContent("Drug expiry date", value: expiry.formatted(date: .abbreviated, time: .omitted)) }
+            if let quantity = record.quantityML { LabeledContent("Drug quantity (ml)", value: quantity.formatted()) }
+            if let days = record.withdrawalDays { LabeledContent("Withdrawal time (days)", value: days.formatted()) }
+            if let vet = record.vetName { LabeledContent("Vet name", value: vet) }
+            if let phone = record.vetPhone { LabeledContent("Vet phone number", value: phone) }
+        }.font(.subheadline).padding(.vertical, 6)
+    }
+}
+struct DewormingForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let pig: Pig
+    @State private var date = Date.now
+    @State private var drug = ""
+    @State private var error: String?
+    var body: some View {
+        Form {
+            Section("Animal") {
+                LabeledContent("Animal ID", value: pig.tag)
+                if let last = pig.dewormings.map(\.date).max() {
+                    LabeledContent("Last deworming", value: last.formatted(date: .abbreviated, time: .omitted))
+                } else { LabeledContent("Last deworming", value: "Not recorded") }
+            }
+            Section("Deworming details") {
+                DatePicker("Date", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+                TextField("Drug used", text: $drug)
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+            Section { Text("Record supplied values only. Next deworming dates are not calculated by this demo.").font(.caption).foregroundStyle(.secondary) }
+        }.navigationTitle("Record deworming").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+            }
+    }
+    private func save() {
+        do { try store.deworm(pig.id, Deworming(date: date, drug: drug)); dismiss() }
+        catch { self.error = error.localizedDescription }
+    }
+}
+struct HealthCheckForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let pig: Pig
+    @State private var date = Date.now
+    @State private var symptoms = "", temperature = "", comment = ""
+    @State private var error: String?
+    var body: some View {
+        Form {
+            Section("Animal") { LabeledContent("Animal ID", value: pig.tag) }
+            Section("Health observations") {
+                DatePicker("Date", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+                TextField("Symptoms", text: $symptoms, axis: .vertical).lineLimit(2...5)
+                TextField("Animal temperature (°C)", text: $temperature).keyboardType(.decimalPad)
+                TextField("Comment (optional)", text: $comment, axis: .vertical).lineLimit(2...5)
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+            Section { Text("Observations are not a diagnosis. Consult a qualified veterinarian for assessment.").font(.caption).foregroundStyle(.secondary) }
+        }.navigationTitle("Record health check").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+            }
+    }
+    private func save() {
+        do {
+            let text = temperature.trimmingCharacters(in: .whitespacesAndNewlines)
+            let separator = Locale.current.decimalSeparator ?? "."
+            let value = Double(text.replacingOccurrences(of: separator, with: "."))
+            if !text.isEmpty && value == nil { throw FarmError.invalidTemperature }
+            try store.recordHealthCheck(pig.id, HealthCheck(date: date, symptoms: symptoms, temperatureC: value, comment: comment))
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+struct HealthActivityRow: View {
+    let item: HealthActivity
+    private var icon: String {
+        switch item.kind {
+        case .vaccination: "syringe"
+        case .medication: "cross.case"
+        case .deworming: "calendar.badge.plus"
+        case .check: "stethoscope"
+        }
+    }
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon).foregroundStyle(Palette.green).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(item.tag).font(.headline)
+                Text(item.kind.rawValue + " · " + item.summary).font(.subheadline).foregroundStyle(.secondary)
+                Text(item.date, style: .date).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+struct HealthView: View {
+    @Environment(\.demoLanguage) private var language
+    @Environment(FarmStore.self) private var store
+    var body: some View {
+        List {
+            Section("Recent health activity") {
+                if store.herd.healthActivity.isEmpty { Text("No health activity recorded").foregroundStyle(.secondary) }
+                ForEach(store.herd.healthActivity) { item in
+                    NavigationLink { PigDetail(id: item.pigID) } label: { HealthActivityRow(item: item) }
+                }
+            }
+            Section("Animal health records") {
+                ForEach(store.herd.pigs) { pig in
+                    NavigationLink { PigDetail(id: pig.id) } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(pig.tag).font(.headline)
+                            Text(pig.breed).font(.caption).foregroundStyle(.secondary)
+                            Text("\(pig.vaccinations.count) vaccinations · \(pig.medications.count) medications")
+                            Text("\(pig.dewormings.count) dewormings · \(pig.healthChecks.count) checks")
+                        }.font(.subheadline)
+                    }
+                }
+            }
+            Section { Text("Recorded observations do not establish an animal's health or treatment status.").font(.caption).foregroundStyle(.secondary) }
+        }.navigationTitle(language.text("Animal health", "Afya ya wanyama"))
+    }
+}
+

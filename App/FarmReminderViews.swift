@@ -1,0 +1,169 @@
+import SwiftUI
+import Charts
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import UIKit
+import VisionKit
+import AVFoundation
+import Observation
+import UniformTypeIdentifiers
+import UserNotifications
+
+@MainActor enum FarmReminderNotifications {
+    private static let prefix = "pigfarm.reminder."
+    static func cancel(id: UUID) {
+        let identifiers = [prefix + id.uuidString]
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
+
+    // Refresh only app-owned reminder requests. Never request permission implicitly.
+    static func refresh(herd: Herd, requestPermission: Bool) async throws -> String {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        switch settings.authorizationStatus {
+        case .notDetermined:
+            guard requestPermission else { return "Notifications not enabled. In-app reminders still work." }
+            guard try await center.requestAuthorization(options: [.alert, .sound]) else {
+                return "Notifications denied. In-app reminders still work."
+            }
+        case .denied:
+            return "Notifications disabled in iOS Settings. In-app reminders still work."
+        case .authorized, .provisional, .ephemeral:
+            break
+        @unknown default:
+            return "Notifications unavailable. In-app reminders still work."
+        }
+
+        let existing = await center.pendingNotificationRequests()
+        let desired = herd.pendingReminders()
+        let desiredIDs = Set(desired.map { prefix + $0.id.uuidString })
+        let stale = existing.filter { $0.identifier.hasPrefix(prefix) && !desiredIDs.contains($0.identifier) }.map(\.identifier)
+        center.removePendingNotificationRequests(withIdentifiers: stale)
+        let existingIDs = Set(existing.map(\.identifier))
+        var scheduled = 0
+        for reminder in desired {
+            let interval = reminder.due.timeIntervalSinceNow
+            guard interval > 0 else { continue }
+            let id = prefix + reminder.id.uuidString
+            if !existingIDs.contains(id) {
+                let content = UNMutableNotificationContent()
+                content.title = "PigFarm reminder"
+                content.body = "A farm task is due. Open PigFarm to view it."
+                content.sound = .default
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, interval), repeats: false)
+                try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+            }
+            scheduled += 1
+        }
+        return "\(scheduled) upcoming reminder(s) scheduled. Open reminders again to refresh the next 32."
+    }
+}
+
+struct FarmRemindersView: View {
+    @Environment(FarmStore.self) private var store
+    let farmID: UUID?
+    @State private var add = false
+    @State private var syncing = false
+    @State private var status = ""
+    @State private var error: String?
+    @State private var removing: UUID?
+    private var records: [FarmReminder] {
+        store.herd.reminders.filter { farmID == nil || $0.farmID == farmID }
+            .sorted { $0.due < $1.due }
+    }
+    var body: some View {
+        List {
+            Section("Notifications") {
+                Button("Enable or refresh notifications") { refresh(requestPermission: true) }
+                    .disabled(syncing || store.loadWarning != nil)
+                if syncing { ProgressView() }
+                if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
+                Text("Local notifications are optional. The next 32 future incomplete reminders across all farms are scheduled; open this screen to refresh. Delivery depends on iOS settings.").font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Pending and overdue") {
+                if records.allSatisfy(\.completed) { Text("No pending tasks").foregroundStyle(.secondary) }
+                ForEach(records.filter { !$0.completed }) { item in
+                    VStack(alignment: .leading, spacing: 8) {
+                        reminderLabel(item)
+                        Button("Mark complete") {
+                            mutate { try store.completeReminder(id: item.id) }
+                        }.buttonStyle(.borderless).disabled(syncing)
+                        Button("Remove", role: .destructive) { removing = item.id }.buttonStyle(.borderless).disabled(syncing)
+                    }.padding(.vertical, 4)
+                }
+            }
+            Section("Completed") {
+                if !records.contains(where: \.completed) { Text("No completed tasks").foregroundStyle(.secondary) }
+                ForEach(records.filter(\.completed)) { item in
+                    VStack(alignment: .leading, spacing: 8) {
+                        reminderLabel(item)
+                        Button("Remove", role: .destructive) { removing = item.id }.buttonStyle(.borderless).disabled(syncing)
+                    }
+                }
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+        }.navigationTitle("Farm reminders")
+            .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Add reminder", systemImage: "plus") }.disabled(syncing) } }
+            .sheet(isPresented: $add, onDismiss: { refresh(requestPermission: false) }) {
+                NavigationStack { FarmReminderForm(initialFarmID: farmID ?? Farm.demo.id) }
+            }
+            .onAppear { refresh(requestPermission: false) }
+            .confirmationDialog("Remove this reminder?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { id in
+                Button("Remove", role: .destructive) { mutate { try store.removeReminder(id: id) }; removing = nil }
+                Button("Cancel", role: .cancel) { removing = nil }
+            }
+    }
+    private func reminderLabel(_ item: FarmReminder) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(item.title).font(.headline)
+            Text(store.herd.farm(id: item.farmID)?.name ?? "Unknown farm").font(.subheadline)
+            Text(item.due.formatted(date: .abbreviated, time: .shortened)).font(.caption)
+            if !item.completed && item.due <= .now { Text("Overdue").font(.caption).foregroundStyle(.red) }
+        }
+    }
+    private func mutate(_ action: () throws -> Void) {
+        do { try action(); error = nil; refresh(requestPermission: false) }
+        catch { self.error = error.localizedDescription }
+    }
+    private func refresh(requestPermission: Bool) {
+        guard !syncing, store.loadWarning == nil else { return }
+        syncing = true
+        Task { @MainActor in
+            defer { syncing = false }
+            do {
+                status = try await FarmReminderNotifications.refresh(herd: store.herd, requestPermission: requestPermission)
+            } catch { status = "Notification scheduling failed. In-app reminders are retained."; self.error = error.localizedDescription }
+        }
+    }
+}
+
+struct FarmReminderForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var farmID: UUID
+    @State private var title = ""
+    @State private var due = Date.now.addingTimeInterval(3600)
+    @State private var error: String?
+    init(initialFarmID: UUID) { _farmID = State(initialValue: initialFarmID) }
+    var body: some View {
+        Form {
+            Picker("Farm", selection: $farmID) {
+                ForEach(store.herd.farms) { farm in Text(farm.name).tag(farm.id) }
+            }
+            TextField("Task title", text: $title)
+            DatePicker("Due date and time", selection: $due, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
+            if let error { Text(error).foregroundStyle(.red) }
+            Section { Text("Choose your own task date. The app does not calculate veterinary schedules.").font(.caption).foregroundStyle(.secondary) }
+        }.navigationTitle("New reminder").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        do { try store.addReminder(FarmReminder(farmID: farmID, title: title, due: due)); dismiss() }
+                        catch { self.error = error.localizedDescription }
+                    }
+                }
+            }
+    }
+}
