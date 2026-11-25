@@ -1,48 +1,55 @@
 # PigFarm iOS
 
-Independent native iOS livestock record management prototype. Not affiliated with LUNGA or Phema Agri. All farm and animal records are fictional. No proprietary assets, code, credentials, or backend endpoints included.
+An independent native iOS livestock management prototype. Not affiliated with LUNGA or Phema Agri. All sample records are fictional. No proprietary assets, Android source code, credentials or backend endpoints are included.
 
-## Demo flow
+## Demo scope
 
-1. Open Farm overview to see herd totals.
-2. Register a pig with a unique tag, breed, sex, birth date and weight. Optionally add source, family tags and initial health observations.
-3. Find the animal in Records by tag, breed or source, and filter by recorded vaccinations.
-4. Open its profile and record a sample vaccination.
-5. Return to Home and observe updated counts. Restart the app to check persistence.
+| Module | Available locally |
+| --- | --- |
+| Home | Farm summary, herd metrics, quick actions, recent health activity |
+| Records | Search/filter, animal registration, origin and family details |
+| Health | Vaccinations, medication, deworming, health checks and timeline |
+| Reproduction | Heat detection, pregnancy checks, insemination, farrowing and weaning records |
+| Farms | Create/edit farm profiles, create rooms, browse farm and room inventory |
+| Movement | Assign animals during registration or record dated farm/room movements with history |
+| Statistics | Per-farm registered animals, sex distribution, room assignment and activity counts |
+| Storage | Local JSON, legacy record decoding, atomic writes |
 
 ## Run
 
-- Xcode 16.2 or later; iOS 17+ simulator. Open `PigFarm.xcodeproj`, select the PigFarm scheme and an iPhone simulator, then Run. No dependency downloads required.
-- Physical device requires your own signing team.
-- `swift test` in the repository root runs the pure Swift domain tests (not the app scheme). The project uses Swift 5 language mode with the Xcode 16.2 compiler; the test package uses Swift 6.
+- Xcode 16.2+, iOS 17+, no external dependencies.
+- Open `PigFarm.xcodeproj`, choose the PigFarm scheme and an iPhone simulator, and run.
+- Physical devices require your own signing team.
+- Run `swift test` in the repository root to execute the pure Swift domain tests. Swift 6 tools are required; the application uses Swift 5 language mode.
+- CI is intentionally deferred for the prototype. No simulator runtime result is asserted without an actual run.
 
-## Scope and limitations
+## Demo walkthrough
 
-- Native SwiftUI navigation, editable mock data, local JSON persistence, validation and domain tests.
-- Scope informed by the uploaded Android package layout names for dashboard, farm animal records, animal registration and vaccination. Screen design and field behavior are independent choices, not verified Android parity.
-- No real backend, authentication, notifications, sync, commerce, analytics, clinical recommendations, or production data handling. iPad layout and simulator runtime require validation on macOS.
-- No official branding or third-party assets. Do not describe this as a finished or authorized LUNGA port.
+1. Open Home and browse sample animals and recent health activities.
+2. Open Farms, add a fictional farm and create a room.
+3. Register a pig and assign it to a farm/room; locate it via Records.
+4. Record a vaccination, medication, deworming or health observation.
+5. For a female animal, open Reproduction and enter a sample history.
+6. Record a move to another farm or room. Verify movement history and statistics.
+7. Relaunch the app to confirm local persistence.
 
-Registration sections are inspired by the Android layout names for basic, source, family and health information. Specific fields and filter behavior are independent demo design decisions, not verified Android business rules. Existing local records remain readable when optional fields are absent.
+## Design and evidence
 
-## Dashboard and animal profile
+The application independently adapts publicly described livestock workflows and inspected Android resource layouts. Farm management references include `fragment_addfarm.xml`, `fragment_addfarm_finish.xml`, `fragment_farm_details.xml`, `fragment_farm_rooms_records.xml`, `item_room_record.xml`, `fragment_record_animal_movement.xml`, and `fragment_farm_reports.xml`. Free text fields, default farm migration, room creation, cross-farm moves, and chronological validation are prototype decisions; original server-side rules are not verified.
 
-The native dashboard includes a farm header, herd overview, farm activities and recent recorded vaccinations. The profile presents pig ID, breed, gender, weight, birth date and calculated age. These choices are informed by the Android dashboard and specific-animal layouts; the demo does not implement its report, investment, QR, room or parity functions. No official graphics or runtime visual parity are claimed.
+Statistics reflect the currently assigned animals and their stored histories, not historical farm attribution. Financial figures, animal mortality, sales status, and reproductive outcomes are not inferred from incomplete data. No veterinary or reproductive recommendations are provided.
 
-## Vaccination records
+## Not implemented
 
-The single-animal vaccination form includes the fields recovered from `fragment_record_vaccination.xml` and `item_vaccination_record.xml`: animal ID, vaccine type, administered date, drug expiry, quantity (ml), withdrawal days, reason, vet name, phone and cost (TZS). Extra fields are optional for compatibility with existing records; validation is independent of the unverified Android business rules. This prototype records user-provided values and provides no dosage or withdrawal guidance. Batch recording, editing/deletion and backend integration are not implemented.
+Backend authentication/synchronization, marketplace, financial reports, PDF/email delivery, QR codes, real push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
 
-## Medication tracking
+## Release checklist
 
-Open an animal profile and select Record medication. The form and history include drug used, disease type, date of diagnosis, treatment duration, expiry, quantity, withdrawal days, and vet contact details. The fields are based on the APK's `fragment_record_medication.xml` and `item_medication_record.xml`; free-text disease entry, optional fields, and validation are independent prototype decisions. The original disease picker values and backend rules are not verified. Records are stored locally and old JSON remains decodable. This is a record-keeping demo, not medical advice. No batch recording, editing, deletion or server integration.
+- [ ] Run the domain regression suite on the target Swift toolchain.
+- [ ] Compile and run in an iOS 17+ simulator using Xcode 16.2.
+- [ ] Verify registration, farm editing, room creation, moves, health/reproduction records and persistence after relaunch.
+- [ ] Check light/dark mode, larger Dynamic Type and VoiceOver on the principal screens.
+- [ ] Capture actual simulator screenshots and a short demo video.
+- [ ] Confirm permission and remove any private data before sharing the repository.
 
-## Deworming, health checks and activity history
-
-Record deworming date and drug from an animal profile, with its latest recorded deworming date. Health checks capture date, symptoms, optional temperature (°C) and comments. The source layouts are `fragment_record_deworming.xml`, `item_dewormed_record.xml`, `fragment_farm_health_check.xml`, `item_health_record.xml` and `fragment_animal_diagnosis.xml`. Diagnosis is represented as recorded health observations and existing medication history, not a diagnostic algorithm. The unified timeline combines all four record types on Home and Health. Next-deworming calculations, disease classification, batch operations and server-side rules are excluded because their behavior is unverified. Validation and field optionality are independent demo decisions.
-
-## Reproduction management
-
-Open Reproduction from Home or a female animal's profile. The prototype records heat detection, pregnancy checks, insemination, farrowing and weaning, with a filterable per-animal history. Fields are informed by the uploaded Android layouts: `fragment_record_heat_detection.xml`, `fragment_record_heat_check.xml`, `fragment_record_insemination.xml`, `fragment_record_farrowing.xml` and `fragment_record_weaning.xml`.
-
-Pregnancy and heat results use explicit yes/no selections; insemination and breed values use free text because the original dropdown options are unverified. Female-only eligibility, date restrictions, positive litter rules and optional source/weight data are independent demo validation decisions. No reproductive predictions, automatic piglet registration, parity calculation, batch processing or enforced reproductive state transitions. Existing records remain decodable. The app does not provide veterinary recommendations.
+Version 0.2.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
