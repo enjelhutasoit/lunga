@@ -21,6 +21,8 @@ import Observation
     func add(_ pig: Pig) throws { var next = herd; try next.add(pig); try save(next) }
     func vaccinate(_ id: UUID, _ record: Vaccination) throws { var next = herd; try next.vaccinate(pigID: id, record: record); try save(next) }
     func medicate(_ id: UUID, _ record: Medication) throws { var next = herd; try next.medicate(pigID: id, record: record); try save(next) }
+    func deworm(_ id: UUID, _ record: Deworming) throws { var next = herd; try next.deworm(pigID: id, record: record); try save(next) }
+    func recordHealthCheck(_ id: UUID, _ record: HealthCheck) throws { var next = herd; try next.recordHealthCheck(pigID: id, record: record); try save(next) }
     private func save(_ next: Herd) throws {
         if let loadWarning { throw NSError(domain: "FarmStore", code: 1, userInfo: [NSLocalizedDescriptionKey: loadWarning]) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -55,11 +57,7 @@ struct Dashboard: View {
     @Environment(FarmStore.self) private var store
     @Binding var tab: FarmTab
     @State private var add = false
-    private var recentActivity: [(pig: Pig, record: Vaccination)] {
-        Array(store.herd.pigs.flatMap { pig in
-            pig.vaccinations.map { (pig: pig, record: $0) }
-        }.sorted { $0.record.date > $1.record.date }.prefix(3))
-    }
+    private var recentActivity: [HealthActivity] { Array(store.herd.healthActivity.prefix(3)) }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
@@ -83,7 +81,7 @@ struct Dashboard: View {
                 Text("Farm activities").font(.title2.bold())
                 Button { add = true } label: { ActionRow(title: "Register an animal", subtitle: "Add a pig to your herd", icon: "plus.circle.fill") }.buttonStyle(.plain)
                 Button { tab = .records } label: { ActionRow(title: "Animal records", subtitle: "Browse and manage your herd", icon: "list.bullet.rectangle") }.buttonStyle(.plain)
-                Button { tab = .health } label: { ActionRow(title: "Animal health records", subtitle: "Vaccinations and medications", icon: "cross.case") }.buttonStyle(.plain)
+                Button { tab = .health } label: { ActionRow(title: "Animal health records", subtitle: "Vaccinations, medications and health checks", icon: "cross.case") }.buttonStyle(.plain)
                 HStack {
                     Text("Recent activity").font(.title2.bold())
                     Spacer()
@@ -97,14 +95,9 @@ struct Dashboard: View {
                     VStack(spacing: 0) {
                         ForEach(recentActivity.indices, id: \.self) { index in
                             let item = recentActivity[index]
-                            NavigationLink { PigDetail(id: item.pig.id) } label: {
-                                HStack(alignment: .top, spacing: 12) {
-                                    Image(systemName: "syringe").foregroundStyle(Palette.green)
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        Text(item.pig.tag).font(.headline)
-                                        Text(item.record.name).font(.subheadline).foregroundStyle(.secondary)
-                                        Text(item.record.date, style: .date).font(.caption).foregroundStyle(.secondary)
-                                    }
+                            NavigationLink { PigDetail(id: item.pigID) } label: {
+                                HStack {
+                                    HealthActivityRow(item: item)
                                     Spacer()
                                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                                 }.padding(14).contentShape(Rectangle())
@@ -177,7 +170,7 @@ struct PigDetail: View {
     @Environment(FarmStore.self) private var store
     let id: UUID
     private enum Entry: String, Identifiable {
-        case vaccination, medication
+        case vaccination, medication, deworming, check
         var id: String { rawValue }
     }
     @State private var entry: Entry?
@@ -210,6 +203,12 @@ struct PigDetail: View {
                     Button { entry = .medication } label: {
                         Label("Record medication", systemImage: "cross.case").font(.headline)
                     }
+                    Button { entry = .deworming } label: {
+                        Label("Record deworming", systemImage: "calendar.badge.plus").font(.headline)
+                    }
+                    Button { entry = .check } label: {
+                        Label("Record health check", systemImage: "stethoscope").font(.headline)
+                    }
                 }
                 Section("Origin and family") {
                     LabeledContent("Source", value: pig.source ?? "Not recorded")
@@ -228,11 +227,35 @@ struct PigDetail: View {
                     if pig.medications.isEmpty { Text("No medications recorded").foregroundStyle(.secondary) }
                     ForEach(pig.medications.sorted { $0.date > $1.date }) { MedicationRow(record: $0) }
                 }
+                Section("Deworming history") {
+                    if pig.dewormings.isEmpty { Text("No deworming recorded").foregroundStyle(.secondary) }
+                    ForEach(pig.dewormings.sorted { $0.date > $1.date }) { record in
+                        LabeledContent {
+                            VStack(alignment: .trailing) {
+                                Text(record.drug)
+                                Text(record.date, style: .date).font(.caption)
+                            }
+                        } label: { Text("Dewormed on") }
+                    }
+                }
+                Section("Health check history") {
+                    if pig.healthChecks.isEmpty { Text("No health checks recorded").foregroundStyle(.secondary) }
+                    ForEach(pig.healthChecks.sorted { $0.date > $1.date }) { record in
+                        VStack(alignment: .leading, spacing: 8) {
+                            LabeledContent("Checked on", value: record.date.formatted(date: .abbreviated, time: .omitted))
+                            LabeledContent("Symptoms", value: record.symptoms)
+                            if let temp = record.temperatureC { LabeledContent("Temperature (°C)", value: temp.formatted()) }
+                            if let comment = record.comment { LabeledContent("Comment", value: comment) }
+                        }.font(.subheadline).padding(.vertical, 6)
+                    }
+                }
             }.navigationTitle(pig.tag).sheet(item: $entry) { item in
                 NavigationStack {
                     switch item {
                     case .vaccination: VaccinationForm(pig: pig)
                     case .medication: MedicationForm(pig: pig)
+                    case .deworming: DewormingForm(pig: pig)
+                    case .check: HealthCheckForm(pig: pig)
                     }
                 }
             }
@@ -433,21 +456,117 @@ struct MedicationRow: View {
         }.font(.subheadline).padding(.vertical, 6)
     }
 }
+struct DewormingForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let pig: Pig
+    @State private var date = Date.now
+    @State private var drug = ""
+    @State private var error: String?
+    var body: some View {
+        Form {
+            Section("Animal") {
+                LabeledContent("Animal ID", value: pig.tag)
+                if let last = pig.dewormings.map(\.date).max() {
+                    LabeledContent("Last deworming", value: last.formatted(date: .abbreviated, time: .omitted))
+                } else { LabeledContent("Last deworming", value: "Not recorded") }
+            }
+            Section("Deworming details") {
+                DatePicker("Date", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+                TextField("Drug used", text: $drug)
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+            Section { Text("Record supplied values only. Next deworming dates are not calculated by this demo.").font(.caption).foregroundStyle(.secondary) }
+        }.navigationTitle("Record deworming").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+            }
+    }
+    private func save() {
+        do { try store.deworm(pig.id, Deworming(date: date, drug: drug)); dismiss() }
+        catch { self.error = error.localizedDescription }
+    }
+}
+struct HealthCheckForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let pig: Pig
+    @State private var date = Date.now
+    @State private var symptoms = "", temperature = "", comment = ""
+    @State private var error: String?
+    var body: some View {
+        Form {
+            Section("Animal") { LabeledContent("Animal ID", value: pig.tag) }
+            Section("Health observations") {
+                DatePicker("Date", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+                TextField("Symptoms", text: $symptoms, axis: .vertical).lineLimit(2...5)
+                TextField("Animal temperature (°C)", text: $temperature).keyboardType(.decimalPad)
+                TextField("Comment (optional)", text: $comment, axis: .vertical).lineLimit(2...5)
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+            Section { Text("Observations are not a diagnosis. Consult a qualified veterinarian for assessment.").font(.caption).foregroundStyle(.secondary) }
+        }.navigationTitle("Record health check").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+            }
+    }
+    private func save() {
+        do {
+            let text = temperature.trimmingCharacters(in: .whitespacesAndNewlines)
+            let separator = Locale.current.decimalSeparator ?? "."
+            let value = Double(text.replacingOccurrences(of: separator, with: "."))
+            if !text.isEmpty && value == nil { throw FarmError.invalidTemperature }
+            try store.recordHealthCheck(pig.id, HealthCheck(date: date, symptoms: symptoms, temperatureC: value, comment: comment))
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+struct HealthActivityRow: View {
+    let item: HealthActivity
+    private var icon: String {
+        switch item.kind {
+        case .vaccination: "syringe"
+        case .medication: "cross.case"
+        case .deworming: "calendar.badge.plus"
+        case .check: "stethoscope"
+        }
+    }
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon).foregroundStyle(Palette.green).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(item.tag).font(.headline)
+                Text(item.kind.rawValue + " · " + item.summary).font(.subheadline).foregroundStyle(.secondary)
+                Text(item.date, style: .date).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
 struct HealthView: View {
     @Environment(FarmStore.self) private var store
     var body: some View {
         List {
+            Section("Recent health activity") {
+                if store.herd.healthActivity.isEmpty { Text("No health activity recorded").foregroundStyle(.secondary) }
+                ForEach(store.herd.healthActivity) { item in
+                    NavigationLink { PigDetail(id: item.pigID) } label: { HealthActivityRow(item: item) }
+                }
+            }
             Section("Animal health records") {
                 ForEach(store.herd.pigs) { pig in
                     NavigationLink { PigDetail(id: pig.id) } label: {
-                        HStack { VStack(alignment: .leading, spacing: 5) { Text(pig.tag).font(.headline); Text(pig.breed).font(.caption).foregroundStyle(.secondary) }; Spacer(); VStack(alignment: .trailing, spacing: 4) {
-                            Text("\(pig.vaccinations.count) vaccinations")
-                            Text("\(pig.medications.count) medications")
-                        }.font(.caption).foregroundStyle(.secondary) }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(pig.tag).font(.headline)
+                            Text(pig.breed).font(.caption).foregroundStyle(.secondary)
+                            Text("\(pig.vaccinations.count) vaccinations · \(pig.medications.count) medications")
+                            Text("\(pig.dewormings.count) dewormings · \(pig.healthChecks.count) checks")
+                        }.font(.subheadline)
                     }
                 }
             }
-            Section { Text("Records show entered vaccinations and medications only; they do not establish an animal's health or treatment status.").font(.caption).foregroundStyle(.secondary) }
+            Section { Text("Recorded observations do not establish an animal's health or treatment status.").font(.caption).foregroundStyle(.secondary) }
         }.navigationTitle("Animal health")
     }
 }
