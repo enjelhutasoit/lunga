@@ -46,3 +46,16 @@ Record deworming date and drug from an animal profile, with its latest recorded 
 Open Reproduction from Home or a female animal's profile. The prototype records heat detection, pregnancy checks, insemination, farrowing and weaning, with a filterable per-animal history. Fields are informed by the uploaded Android layouts: `fragment_record_heat_detection.xml`, `fragment_record_heat_check.xml`, `fragment_record_insemination.xml`, `fragment_record_farrowing.xml` and `fragment_record_weaning.xml`.
 
 Pregnancy and heat results use explicit yes/no selections; insemination and breed values use free text because the original dropdown options are unverified. Female-only eligibility, date restrictions, positive litter rules and optional source/weight data are independent demo validation decisions. No reproductive predictions, automatic piglet registration, parity calculation, batch processing or enforced reproductive state transitions. Existing records remain decodable. The app does not provide veterinary recommendations.
+
+## Continuous integration
+
+The CI workflow runs on pull requests and pushes to `main`, with manual dispatch available. It pins Xcode 16.2 on `macos-15`, runs `swift test`, and compiles the native app for a generic iOS simulator without signing. It does not install, launch or exercise the app in a simulator.
+
+Run the equivalent checks locally:
+
+```sh
+swift test
+xcodebuild -project PigFarm.xcodeproj -scheme PigFarm -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+Before a demo release, confirm both CI checks pass and manually exercise registration, health records, reproduction records, persistence after relaunch, and navigation on an iPhone simulator. No App Store submission is implied.
