@@ -168,9 +168,9 @@ struct Dashboard: View {
                 }.buttonStyle(.plain)
                 Button { add = true } label: { ActionRow(title: language.text("Register an animal", "Sajili mnyama"), subtitle: language.text("Add a pig to your herd", "Ongeza nguruwe kwenye kundi"), icon: "plus.circle.fill") }.buttonStyle(.plain)
                 Button { tab = .records } label: { ActionRow(title: language.text("Animal records", "Rekodi za wanyama"), subtitle: language.text("Browse and manage your herd", "Vinjari na simamia kundi"), icon: "list.bullet.rectangle") }.buttonStyle(.plain)
-                Button { tab = .health } label: { ActionRow(title: "Animal health records", subtitle: "Vaccinations, medications and health checks", icon: "cross.case") }.buttonStyle(.plain)
+                Button { tab = .health } label: { ActionRow(title: language.text("Animal health records", "Rekodi za afya ya wanyama"), subtitle: language.text("Vaccinations, medications and health checks", "Chanjo, dawa na uchunguzi wa afya"), icon: "cross.case") }.buttonStyle(.plain)
                 NavigationLink { ReproductionOverview() } label: {
-                    ActionRow(title: "Reproduction", subtitle: "Heat, pregnancy, insemination and litter records", icon: "heart.text.square")
+                    ActionRow(title: language.text("Reproduction", "Uzazi"), subtitle: language.text("Heat, pregnancy, insemination and litter records", "Rekodi za joto, mimba, upandishaji na watoto"), icon: "heart.text.square")
                 }.buttonStyle(.plain)
                 HStack {
                     Text(language.text("Recent activity", "Shughuli za hivi karibuni")).font(.title2.bold())
@@ -178,7 +178,7 @@ struct Dashboard: View {
                     Button(language.text("View all", "Tazama zote")) { tab = .health }.font(.subheadline.weight(.semibold))
                 }
                 if recentActivity.isEmpty {
-                    Text("No health activity recorded yet.").font(.subheadline).foregroundStyle(.secondary)
+                    Text(language.text("No health activity recorded yet.", "Hakuna shughuli za afya zilizorekodiwa bado.")).font(.subheadline).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(16)
                         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
                 } else {
@@ -196,7 +196,7 @@ struct Dashboard: View {
                         }
                     }.background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
                 }
-                Text("Independent iOS prototype · Fictional data").font(.caption).foregroundStyle(.secondary)
+                Text(language.text("Independent iOS prototype · Fictional data", "Mfano huru wa iOS · Data za mfano")).font(.caption).foregroundStyle(.secondary)
             }.padding(20)
         }.background(Color(uiColor: .systemGroupedBackground)).navigationTitle(language.text("Farm overview", "Muhtasari wa shamba"))
             .toolbar {
@@ -209,8 +209,8 @@ struct Dashboard: View {
             .sheet(isPresented: $add) { NavigationStack { RegistrationView() } }
     }
     @ViewBuilder private var metrics: some View {
-        Metric(title: "Active with vaccine record", value: store.herd.pigs.filter { $0.status == .active && !$0.vaccinations.isEmpty }.count, icon: "checkmark.shield")
-        Metric(title: "Active without record", value: store.herd.pigs.filter { $0.status == .active && $0.vaccinations.isEmpty }.count, icon: "clock")
+        Metric(title: language.text("Active with vaccine record", "Hai wenye rekodi ya chanjo"), value: store.herd.pigs.filter { $0.status == .active && !$0.vaccinations.isEmpty }.count, icon: "checkmark.shield")
+        Metric(title: language.text("Active without record", "Hai bila rekodi"), value: store.herd.pigs.filter { $0.status == .active && $0.vaccinations.isEmpty }.count, icon: "clock")
     }
 }
 struct Metric: View {
@@ -738,7 +738,7 @@ struct HealthView: View {
                 }
             }
             Section { Text("Recorded observations do not establish an animal's health or treatment status.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle("Animal health")
+        }.navigationTitle(language.text("Animal health", "Afya ya wanyama"))
     }
 }
 
