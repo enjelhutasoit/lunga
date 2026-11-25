@@ -10,16 +10,111 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 enum Palette {
-    static let ink = Color(red: 0.12, green: 0.42, blue: 0.24)
-    static let hero = ink
+    static let ink = Color(red: 0.12, green: 0.34, blue: 0.24)
+    static let hero = Color(uiColor: headerUIColor)
+    static let farmAccent = Color(red: 136.0 / 255, green: 182.0 / 255, blue: 66.0 / 255)
     static let green = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.65, green: 0.84, blue: 0.52, alpha: 1)
-            : UIColor(red: 0.12, green: 0.42, blue: 0.24, alpha: 1)
+            ? UIColor(red: 0.72, green: 0.86, blue: 0.48, alpha: 1)
+            : UIColor(red: 0.29, green: 0.48, blue: 0.12, alpha: 1)
     })
-    static let lime = Color(red: 0.82, green: 0.91, blue: 0.59)
-    // Accent inspired by the Android dashboard. Darker green remains the accessible text color.
-    static let farmAccent = Color(red: 122.0 / 255, green: 185.0 / 255, blue: 37.0 / 255)
+    static let lime = Color(red: 0.86, green: 0.93, blue: 0.72)
+    static let yellow = Color(red: 249.0 / 255, green: 218.0 / 255, blue: 144.0 / 255)
+    static let action = Color(red: 0.0, green: 0.67, blue: 0.34)
+    static let background = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? .systemGroupedBackground : UIColor(white: 242.0 / 255, alpha: 1)
+    })
+    static let card = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? .secondarySystemGroupedBackground : .white
+    })
+    static let headerUIColor = UIColor { traits in
+        traits.userInterfaceStyle == .dark || traits.accessibilityContrast == .high
+            ? UIColor(red: 0.15, green: 0.34, blue: 0.22, alpha: 1)
+            : UIColor(red: 136.0 / 255, green: 182.0 / 255, blue: 66.0 / 255, alpha: 1)
+    }
+}
+
+@MainActor enum ReferenceAppearance {
+    static func install() {
+        let navigation = UINavigationBarAppearance()
+        navigation.configureWithOpaqueBackground()
+        navigation.backgroundColor = Palette.headerUIColor
+        navigation.titleTextAttributes = [.foregroundColor: UIColor.white]
+        navigation.largeTitleTextAttributes = [.foregroundColor: UIColor.white]
+        navigation.shadowColor = .clear
+        UINavigationBar.appearance().standardAppearance = navigation
+        UINavigationBar.appearance().scrollEdgeAppearance = navigation
+        UINavigationBar.appearance().compactAppearance = navigation
+        UINavigationBar.appearance().tintColor = .white
+
+        let tabs = UITabBarAppearance()
+        tabs.configureWithOpaqueBackground()
+        tabs.backgroundColor = .secondarySystemGroupedBackground
+        tabs.shadowColor = UIColor.separator.withAlphaComponent(0.25)
+        UITabBar.appearance().standardAppearance = tabs
+        UITabBar.appearance().scrollEdgeAppearance = tabs
+    }
+}
+
+struct ReferenceArtwork: View {
+    let name: String
+    let fallback: String
+    var fill = false
+    var body: some View {
+        if let image = UIImage(named: name) {
+            Image(uiImage: image).resizable().aspectRatio(contentMode: fill ? .fill : .fit)
+        } else {
+            Image(systemName: fallback).resizable().scaledToFit().padding(24)
+                .foregroundStyle(Palette.green).background(Palette.lime.opacity(0.35))
+        }
+    }
+}
+
+struct ReferenceCTA: View {
+    let title: String
+    var icon: String = "chevron.right.2"
+    var body: some View {
+        HStack {
+            Spacer(minLength: 0)
+            Text(title).font(.headline).tracking(0.6)
+            Spacer(minLength: 0)
+            Image(systemName: icon).accessibilityHidden(true)
+        }.foregroundStyle(Color(red: 0.28, green: 0.23, blue: 0.12))
+            .padding(.horizontal, 20).padding(.vertical, 15)
+            .frame(minHeight: 48)
+            .background(Palette.yellow, in: Capsule())
+    }
+}
+
+struct ReferenceCard<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        content.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: 22))
+    }
+}
+
+struct ReferenceTabStrip<T: Hashable>: View {
+    let items: [(T, String)]
+    @Binding var selection: T
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(items.indices, id: \.self) { index in
+                    let item = items[index]
+                    Button { selection = item.0 } label: {
+                        VStack(spacing: 9) {
+                            Text(item.1.uppercased()).font(.subheadline).tracking(0.7)
+                                .fixedSize(horizontal: true, vertical: false)
+                            Rectangle().fill(selection == item.0 ? Palette.farmAccent : Color.clear).frame(height: 2)
+                        }.padding(.horizontal, 14).padding(.top, 12)
+                            .foregroundStyle(selection == item.0 ? Palette.green : Color.secondary)
+                    }.buttonStyle(.plain)
+                        .accessibilityAddTraits(selection == item.0 ? [.isSelected] : [])
+                }
+            }
+        }.scrollIndicators(.hidden)
+    }
 }
 enum FarmTab: Hashable { case home, records, health, farms, market }
 struct RootView: View {
