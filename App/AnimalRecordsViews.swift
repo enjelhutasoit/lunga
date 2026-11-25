@@ -40,7 +40,7 @@ struct RecordsView: View {
             ForEach(filtered) { pig in
                 NavigationLink { PigDetail(id: pig.id) } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "tag.fill").foregroundStyle(Palette.ink).frame(width: 42, height: 42).background(Palette.lime, in: RoundedRectangle(cornerRadius: 12))
+                        ReferenceArtwork(name: "ReferencePigThumbnail", fallback: "tag.fill", fill: true).frame(width: 62, height: 62).clipShape(RoundedRectangle(cornerRadius: 9)).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Pig ID · \(pig.tag)").font(.headline)
                             Text("\(pig.breed) · \(pig.sex.rawValue)").font(.subheadline).foregroundStyle(.secondary)
@@ -50,7 +50,9 @@ struct RecordsView: View {
                     }.padding(.vertical, 6)
                 }
             }
-        }.navigationTitle(language.text("Animal records", "Rekodi za wanyama")).searchable(text: $query, prompt: "Search tag, breed or source")
+        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Palette.background)
+            .navigationTitle(language.text("Animal records", "Rekodi za wanyama")).navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar).searchable(text: $query, prompt: "Search tag, breed or source")
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button { lookup = true } label: { Label("Scan or enter QR", systemImage: "qrcode.viewfinder") }
@@ -69,30 +71,107 @@ struct PigDetail: View {
         case vaccination, medication, deworming, check, movement, profile, weight, sale, death
         var id: String { rawValue }
     }
+    private enum DetailSection: Hashable { case vaccination, health, farrowing, reproduction, manage }
+    @State private var selectedSection: DetailSection = .vaccination
     @State private var entry: Entry?
     var body: some View {
         if let pig = store.herd.pigs.first(where: { $0.id == id }) {
             List {
                 Section {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 14) {
-                            Image(systemName: "tag.fill").font(.title).foregroundStyle(Palette.ink)
-                                .padding(14).background(Palette.lime, in: RoundedRectangle(cornerRadius: 16))
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(language.text("Pig ID", "Kitambulisho cha nguruwe")).font(.caption).foregroundStyle(.secondary)
-                                Text(pig.tag).font(.title.bold())
-                                Text(pig.breed).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                        }
-                        Divider()
-                        LabeledContent(language.text("Status", "Hali"), value: pig.status.rawValue)
-                        LabeledContent(language.text("Gender", "Jinsia"), value: pig.sex.rawValue)
-                        LabeledContent(language.text("Weight (kg)", "Uzito (kg)"), value: pig.weight.formatted())
-                        LabeledContent(language.text("Date of birth", "Tarehe ya kuzaliwa"), value: pig.birthDate.formatted(date: .abbreviated, time: .omitted))
-                        LabeledContent(language.text("Age", "Umri"), value: ageLabel(for: pig))
-                    }.padding(.vertical, 8)
+                    VStack(spacing: 0) {
+                        ReferenceArtwork(name: "ReferencePigHero", fallback: "tag.fill", fill: true)
+                            .frame(height: 190).frame(maxWidth: .infinity).clipped()
+                            .accessibilityHidden(true)
+                        ReferenceCard {
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack(alignment: .center, spacing: 16) {
+                                    VStack(spacing: 5) {
+                                        Image(systemName: "tag.fill").font(.title2)
+                                        Text(pig.tag).font(.headline).multilineTextAlignment(.center)
+                                    }.foregroundStyle(Palette.ink).padding(12)
+                                        .background(Palette.yellow, in: RoundedRectangle(cornerRadius: 12))
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text(pig.breed).font(.headline)
+                                        Text(pig.status.rawValue).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                Divider()
+                                LabeledContent(language.text("Room", "Chumba"), value: roomName(farmID: pig.assignedFarmID, roomID: pig.roomID))
+                                LabeledContent(language.text("Gender", "Jinsia"), value: pig.sex.rawValue)
+                                LabeledContent(language.text("Date of birth", "Tarehe ya kuzaliwa"), value: pig.birthDate.formatted(date: .abbreviated, time: .omitted))
+                                LabeledContent(language.text("Age", "Umri"), value: ageLabel(for: pig))
+                                LabeledContent(language.text("Weight (kg)", "Uzito (kg)"), value: pig.weight.formatted())
+                                if pig.sex == .female {
+                                    LabeledContent("Recorded farrowings", value: pig.reproduction.filter { $0.details.kind == .farrowing }.count.formatted())
+                                }
+                            }.font(.subheadline)
+                        }.padding(.horizontal, 12).padding(.top, -32)
+                    }.listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
                 }
+                Section {
+                    ReferenceTabStrip(items: [
+                        (.vaccination, language.text("Vaccination", "Chanjo")),
+                        (.health, language.text("Health", "Afya")),
+                        (.farrowing, language.text("Farrowing", "Kuzaa")),
+                        (.reproduction, language.text("Reproduction", "Uzazi")),
+                        (.manage, language.text("Manage", "Simamia"))
+                    ], selection: $selectedSection)
+                    .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                }
+                switch selectedSection {
+                case .vaccination:
+                Section(language.text("Vaccination history", "Historia ya chanjo")) {
+                    if pig.vaccinations.isEmpty { Text("No vaccinations recorded").foregroundStyle(.secondary) }
+                    ForEach(pig.vaccinations.sorted { $0.date > $1.date }) { VaccinationRow(record: $0) }
+
+                }
+                case .health:
+                Section(language.text("Medication history", "Historia ya dawa")) {
+                    if pig.medications.isEmpty { Text("No medications recorded").foregroundStyle(.secondary) }
+                    ForEach(pig.medications.sorted { $0.date > $1.date }) { MedicationRow(record: $0) }
+                }
+                Section(language.text("Deworming history", "Historia ya dawa za minyoo")) {
+                    if pig.dewormings.isEmpty { Text("No deworming recorded").foregroundStyle(.secondary) }
+                    ForEach(pig.dewormings.sorted { $0.date > $1.date }) { record in
+                        LabeledContent {
+                            VStack(alignment: .trailing) {
+                                Text(record.drug)
+                                Text(record.date, style: .date).font(.caption)
+                            }
+                        } label: { Text("Dewormed on") }
+                    }
+                }
+                Section(language.text("Health check history", "Historia ya uchunguzi wa afya")) {
+                    if pig.healthChecks.isEmpty { Text("No health checks recorded").foregroundStyle(.secondary) }
+                    ForEach(pig.healthChecks.sorted { $0.date > $1.date }) { record in
+                        VStack(alignment: .leading, spacing: 8) {
+                            LabeledContent("Checked on", value: record.date.formatted(date: .abbreviated, time: .omitted))
+                            LabeledContent("Symptoms", value: record.symptoms)
+                            if let temp = record.temperatureC { LabeledContent("Temperature (°C)", value: temp.formatted()) }
+                            if let comment = record.comment { LabeledContent("Comment", value: comment) }
+                        }.font(.subheadline).padding(.vertical, 6)
+                    }
+                }
+
+                case .farrowing:
+                    Section("Farrowing records") {
+                        let records = pig.reproduction.filter { $0.details.kind == .farrowing }.sorted { $0.date > $1.date }
+                        if records.isEmpty { Text("No farrowing records").foregroundStyle(.secondary) }
+                        ForEach(records) { ReproductionRow(record: $0) }
+                        if pig.sex == .female {
+                            NavigationLink { ReproductionHistory(pigID: pig.id) } label: { Text("Reproduction records") }
+                        }
+                    }
+                case .reproduction:
+                    Section("Reproduction history") {
+                        if pig.reproduction.isEmpty { Text("No reproduction records").foregroundStyle(.secondary) }
+                        ForEach(pig.reproduction.sorted { $0.date > $1.date }) { ReproductionRow(record: $0) }
+                        if pig.sex == .female {
+                            NavigationLink { ReproductionHistory(pigID: pig.id) } label: { Text("Manage reproduction") }
+                        }
+                    }
+                case .manage:
                 Section(language.text("Identification", "Utambulisho")) {
                     NavigationLink { AnimalQRView(pig: pig) } label: { Label(language.text("Animal QR code", "Msimbo wa QR wa mnyama"), systemImage: "qrcode") }
                 }
@@ -154,38 +233,11 @@ struct PigDetail: View {
                 Section(language.text("Health notes", "Maelezo ya afya")) {
                     Text(pig.healthNotes ?? "Not recorded").foregroundStyle(pig.healthNotes == nil ? Color.secondary : Color.primary)
                 }
-                Section(language.text("Vaccination history", "Historia ya chanjo")) {
-                    if pig.vaccinations.isEmpty { Text("No vaccinations recorded").foregroundStyle(.secondary) }
-                    ForEach(pig.vaccinations.sorted { $0.date > $1.date }) { VaccinationRow(record: $0) }
-
                 }
-                Section(language.text("Medication history", "Historia ya dawa")) {
-                    if pig.medications.isEmpty { Text("No medications recorded").foregroundStyle(.secondary) }
-                    ForEach(pig.medications.sorted { $0.date > $1.date }) { MedicationRow(record: $0) }
-                }
-                Section(language.text("Deworming history", "Historia ya dawa za minyoo")) {
-                    if pig.dewormings.isEmpty { Text("No deworming recorded").foregroundStyle(.secondary) }
-                    ForEach(pig.dewormings.sorted { $0.date > $1.date }) { record in
-                        LabeledContent {
-                            VStack(alignment: .trailing) {
-                                Text(record.drug)
-                                Text(record.date, style: .date).font(.caption)
-                            }
-                        } label: { Text("Dewormed on") }
-                    }
-                }
-                Section(language.text("Health check history", "Historia ya uchunguzi wa afya")) {
-                    if pig.healthChecks.isEmpty { Text("No health checks recorded").foregroundStyle(.secondary) }
-                    ForEach(pig.healthChecks.sorted { $0.date > $1.date }) { record in
-                        VStack(alignment: .leading, spacing: 8) {
-                            LabeledContent("Checked on", value: record.date.formatted(date: .abbreviated, time: .omitted))
-                            LabeledContent("Symptoms", value: record.symptoms)
-                            if let temp = record.temperatureC { LabeledContent("Temperature (°C)", value: temp.formatted()) }
-                            if let comment = record.comment { LabeledContent("Comment", value: comment) }
-                        }.font(.subheadline).padding(.vertical, 6)
-                    }
-                }
-            }.navigationTitle(pig.tag).sheet(item: $entry) { item in
+            }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Palette.background)
+                .navigationTitle(pig.tag).navigationBarTitleDisplayMode(.inline)
+                .toolbar(.visible, for: .navigationBar).toolbar(.hidden, for: .tabBar)
+                .sheet(item: $entry) { item in
                 NavigationStack {
                     switch item {
                     case .vaccination: VaccinationForm(pig: pig)
