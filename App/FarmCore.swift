@@ -15,6 +15,10 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
     var birthDate: Date
     var weight: Double
     var vaccinations: [Vaccination] = []
+    var source: String? = nil
+    var sireTag: String? = nil
+    var damTag: String? = nil
+    var healthNotes: String? = nil
 }
 enum FarmError: LocalizedError, Equatable {
     case invalidFields, duplicateTag, missingPig, futureDate
@@ -31,6 +35,12 @@ struct Herd: Codable, Equatable, Sendable {
     private(set) var pigs: [Pig]
     init(pigs: [Pig] = []) { self.pigs = pigs }
     var vaccinatedCount: Int { pigs.filter { !$0.vaccinations.isEmpty }.count }
+    func records(matching query: String = "", filter: RecordFilter = .all) -> [Pig] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return pigs.filter { pig in
+            (term.isEmpty || [pig.tag, pig.breed, pig.source ?? ""].contains { $0.localizedCaseInsensitiveContains(term) }) && filter.includes(pig)
+        }.sorted { $0.tag.localizedStandardCompare($1.tag) == .orderedAscending }
+    }
     mutating func add(_ pig: Pig, now: Date = .now) throws {
         var value = pig
         value.tag = pig.tag.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -38,6 +48,14 @@ struct Herd: Codable, Equatable, Sendable {
         guard !value.tag.isEmpty, !value.breed.isEmpty, value.weight.isFinite, value.weight > 0 else { throw FarmError.invalidFields }
         guard value.birthDate <= now else { throw FarmError.futureDate }
         guard !pigs.contains(where: { $0.tag.caseInsensitiveCompare(value.tag) == .orderedSame }) else { throw FarmError.duplicateTag }
+        func cleaned(_ text: String?) -> String? {
+            guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return text
+        }
+        value.source = cleaned(value.source)
+        value.sireTag = cleaned(value.sireTag)
+        value.damTag = cleaned(value.damTag)
+        value.healthNotes = cleaned(value.healthNotes)
         pigs.append(value)
     }
     mutating func vaccinate(pigID: UUID, record: Vaccination, now: Date = .now) throws {
@@ -58,5 +76,16 @@ struct Herd: Codable, Equatable, Sendable {
             Pig(tag: "PG-003", breed: "Duroc", sex: .female, birthDate: ago(125), weight: 42),
             Pig(tag: "PG-004", breed: "Large White", sex: .female, birthDate: ago(90), weight: 28)
         ])
+    }
+}
+
+enum RecordFilter: String, CaseIterable, Sendable {
+    case all = "All", withRecord = "With record", withoutRecord = "No record"
+    func includes(_ pig: Pig) -> Bool {
+        switch self {
+        case .all: true
+        case .withRecord: !pig.vaccinations.isEmpty
+        case .withoutRecord: pig.vaccinations.isEmpty
+        }
     }
 }

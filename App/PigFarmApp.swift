@@ -102,10 +102,18 @@ struct RecordsView: View {
     @Environment(FarmStore.self) private var store
     @State private var query = ""
     @State private var add = false
-    var filtered: [Pig] { store.herd.pigs.filter { query.isEmpty || $0.tag.localizedCaseInsensitiveContains(query) || $0.breed.localizedCaseInsensitiveContains(query) } }
+    @State private var filter: RecordFilter = .all
+    var filtered: [Pig] { store.herd.records(matching: query, filter: filter) }
     var body: some View {
         List {
-            if filtered.isEmpty { ContentUnavailableView.search(text: query) }
+            Section {
+                Picker("Vaccination records", selection: $filter) {
+                    ForEach(RecordFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented)
+            }
+            if filtered.isEmpty {
+                ContentUnavailableView("No matching animals", systemImage: "magnifyingglass", description: Text("Try another search or filter."))
+            }
             ForEach(filtered) { pig in
                 NavigationLink { PigDetail(id: pig.id) } label: {
                     HStack(spacing: 12) {
@@ -115,7 +123,7 @@ struct RecordsView: View {
                     }.padding(.vertical, 6)
                 }
             }
-        }.navigationTitle("Animal records").searchable(text: $query, prompt: "Search tag or breed")
+        }.navigationTitle("Animal records").searchable(text: $query, prompt: "Search tag, breed or source")
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Register animal", systemImage: "plus") } } }
             .sheet(isPresented: $add) { NavigationStack { RegistrationView() } }
     }
@@ -133,6 +141,14 @@ struct PigDetail: View {
                     LabeledContent("Birth date", value: pig.birthDate.formatted(date: .abbreviated, time: .omitted))
                     LabeledContent("Weight", value: "\(pig.weight.formatted()) kg")
                 }
+                Section("Origin and family") {
+                    LabeledContent("Source", value: pig.source ?? "Not recorded")
+                    LabeledContent("Sire tag", value: pig.sireTag ?? "Not recorded")
+                    LabeledContent("Dam tag", value: pig.damTag ?? "Not recorded")
+                }
+                Section("Health notes") {
+                    Text(pig.healthNotes ?? "Not recorded").foregroundStyle(pig.healthNotes == nil ? Color.secondary : Color.primary)
+                }
                 Section("Vaccination history") {
                     if pig.vaccinations.isEmpty { Text("No vaccinations recorded").foregroundStyle(.secondary) }
                     ForEach(pig.vaccinations.sorted { $0.date > $1.date }) { VaccinationRow(record: $0) }
@@ -146,6 +162,7 @@ struct RegistrationView: View {
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var tag = "", breed = "", weight = ""
+    @State private var source = "", sireTag = "", damTag = "", healthNotes = ""
     @State private var sex: Sex = .female
     @State private var birth = Date.now
     @State private var error: String?
@@ -158,6 +175,14 @@ struct RegistrationView: View {
                 DatePicker("Birth date", selection: $birth, in: ...Date.now, displayedComponents: .date)
                 TextField("Weight (kg)", text: $weight).keyboardType(.decimalPad)
             }
+            Section("Source (optional)") { TextField("Farm of origin or supplier", text: $source) }
+            Section("Family (optional)") {
+                TextField("Sire tag", text: $sireTag).textInputAutocapitalization(.characters)
+                TextField("Dam tag", text: $damTag).textInputAutocapitalization(.characters)
+            }
+            Section("Health (optional)") {
+                TextField("Initial observations", text: $healthNotes, axis: .vertical).lineLimit(3...5)
+            }
             if let error { Section { Text(error).foregroundStyle(.red) } }
         }.navigationTitle("Register animal").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) } }
@@ -165,7 +190,7 @@ struct RegistrationView: View {
     private func save() {
         do {
             guard let kg = Double(weight) ?? NumberFormatter().number(from: weight)?.doubleValue else { throw FarmError.invalidFields }
-            try store.add(Pig(tag: tag, breed: breed, sex: sex, birthDate: birth, weight: kg)); dismiss()
+            try store.add(Pig(tag: tag, breed: breed, sex: sex, birthDate: birth, weight: kg, source: source, sireTag: sireTag, damTag: damTag, healthNotes: healthNotes)); dismiss()
         } catch { self.error = error.localizedDescription }
     }
 }
