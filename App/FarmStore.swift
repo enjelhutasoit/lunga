@@ -1,24 +1,20 @@
-import SwiftUI
-import Charts
-import CoreImage
-import CoreImage.CIFilterBuiltins
-import UIKit
-import VisionKit
-import AVFoundation
+import Foundation
 import Observation
-import UniformTypeIdentifiers
-import UserNotifications
 
 @MainActor @Observable final class FarmStore {
     private(set) var herd: Herd
-    private let file: URL
-    var loadWarning: String?
-    init() {
-        file = URL.applicationSupportDirectory.appending(path: "pig-farm-demo.json")
-        if FileManager.default.fileExists(atPath: file.path) {
-            do { herd = try JSONDecoder().decode(Herd.self, from: Data(contentsOf: file)) }
-            catch { herd = .sample; loadWarning = "Saved records could not be read. Changes are disabled to protect the original file." }
-        } else { herd = .sample }
+    private let storage: LocalJSONStorage<Herd>
+    private(set) var loadWarning: String?
+
+    init(file: URL = URL.applicationSupportDirectory.appending(path: "pig-farm-demo.json")) {
+        let storage = LocalJSONStorage<Herd>(file: file)
+        self.storage = storage
+        do {
+            herd = try storage.load() ?? .sample
+        } catch {
+            herd = .sample
+            loadWarning = "Saved records could not be read. Changes are disabled to protect the original file."
+        }
     }
     func add(_ pig: Pig) throws { var next = herd; try next.add(pig); try save(next) }
     func vaccinate(_ id: UUID, _ record: Vaccination) throws { var next = herd; try next.vaccinate(pigID: id, record: record); try save(next) }
@@ -117,8 +113,7 @@ import UserNotifications
     }
     private func save(_ next: Herd) throws {
         if let loadWarning { throw NSError(domain: "FarmStore", code: 1, userInfo: [NSLocalizedDescriptionKey: loadWarning]) }
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(next).write(to: file, options: .atomic)
+        try storage.save(next)
         herd = next
     }
 }
