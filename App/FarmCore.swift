@@ -204,6 +204,31 @@ struct AnimalProfileUpdate: Equatable, Sendable {
     var healthNotes: String?
 }
 
+enum LivestockProcedureKind: String, Codable, CaseIterable, Sendable, Identifiable {
+    case castration = "Castration"
+    case ironInjection = "Iron injection"
+    case tailProcedure = "Tail procedure"
+    case pregnancyLoss = "Pregnancy loss"
+    case feeding = "Feeding"
+    var id: String { rawValue }
+}
+
+struct LivestockProcedure: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var kind: LivestockProcedureKind
+    var date: Date
+    var description: String
+    var feedKg: Double? = nil
+}
+
+struct FarmReminder: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var farmID: UUID
+    var title: String
+    var due: Date
+    var completed = false
+}
+
 struct Pig: Identifiable, Codable, Equatable, Sendable {
     var id = UUID()
     var tag: String
@@ -232,6 +257,8 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
     var assignedFarmID: UUID { farmID ?? Farm.demo.id }
     var weightRecords: [WeightRecord]? = nil
     var weights: [WeightRecord] { weightRecords ?? [] }
+    var procedureRecords: [LivestockProcedure]? = nil
+    var procedures: [LivestockProcedure] { procedureRecords ?? [] }
     var disposition: AnimalDisposition? = nil
     var status: AnimalStatus { disposition?.details.status ?? .active }
 
@@ -244,11 +271,12 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
         dates.append(contentsOf: reproduction.map(\.date))
         dates.append(contentsOf: movements.map(\.date))
         dates.append(contentsOf: weights.map(\.date))
+        dates.append(contentsOf: procedures.map(\.date))
         return dates.max() ?? birthDate
     }
 }
 enum FarmError: LocalizedError, Equatable {
-    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate, invalidDisposition, inactiveAnimal, invalidFarmCost, duplicateCost, invalidReportPeriod, invalidListing, duplicateListing, missingListing, invalidOrder, insufficientStock, invalidDemoProfile
+    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate, invalidDisposition, inactiveAnimal, invalidFarmCost, duplicateCost, invalidReportPeriod, invalidListing, duplicateListing, missingListing, invalidOrder, insufficientStock, invalidDemoProfile, invalidProcedure, duplicateProcedure, invalidReminder, missingReminder, duplicateReminder
     var errorDescription: String? {
         switch self {
         case .invalidFields: "Enter a tag, breed and valid positive weight."
@@ -288,6 +316,11 @@ enum FarmError: LocalizedError, Equatable {
         case .invalidOrder: "Choose products and valid quantities."
         case .insufficientStock: "A product no longer has enough simulated stock."
         case .invalidDemoProfile: "Enter a display name."
+        case .invalidProcedure: "Enter a valid procedure, description, date and feed quantity where applicable."
+        case .duplicateProcedure: "This procedure has already been recorded."
+        case .invalidReminder: "Enter a title and a future date for an existing farm."
+        case .missingReminder: "The reminder no longer exists."
+        case .duplicateReminder: "This reminder already exists."
         }
     }
 }
@@ -420,6 +453,59 @@ struct Herd: Codable, Equatable, Sendable {
     private var listingRecords: [AnimalListing]? = nil
     private var marketOrderRecords: [MarketOrder]? = nil
     private var demoPreferencesRecord: DemoPreferences? = nil
+    private var reminderRecords: [FarmReminder]? = nil
+    var reminders: [FarmReminder] { reminderRecords ?? [] }
+
+    mutating func recordProcedure(pigID: UUID, procedure: LivestockProcedure, now: Date = .now, calendar: Calendar = .current) throws {
+        guard let index = pigs.firstIndex(where: { $0.id == pigID }) else { throw FarmError.missingPig }
+        let pig = pigs[index]
+        guard pig.status == .active else { throw FarmError.inactiveAnimal }
+        guard procedure.date <= now else { throw FarmError.futureDate }
+        let description = procedure.description.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !description.isEmpty,
+              calendar.startOfDay(for: procedure.date) >= calendar.startOfDay(for: pig.birthDate) else { throw FarmError.invalidProcedure }
+        guard procedure.kind != .castration || pig.sex == .male,
+              procedure.kind != .pregnancyLoss || pig.sex == .female else { throw FarmError.invalidProcedure }
+        if procedure.kind == .feeding {
+            guard let kg = procedure.feedKg, kg.isFinite, kg > 0 else { throw FarmError.invalidProcedure }
+        } else if procedure.feedKg != nil {
+            throw FarmError.invalidProcedure
+        }
+        guard !pigs.contains(where: { $0.procedures.contains(where: { $0.id == procedure.id }) }) else { throw FarmError.duplicateProcedure }
+        var value = procedure
+        value.description = description
+        pigs[index].procedureRecords = pig.procedures + [value]
+    }
+
+    mutating func addReminder(_ reminder: FarmReminder, now: Date = .now) throws {
+        let title = reminder.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard farm(id: reminder.farmID) != nil else { throw FarmError.missingFarm }
+        guard !title.isEmpty, reminder.due > now, !reminder.completed else { throw FarmError.invalidReminder }
+        guard !reminders.contains(where: { $0.id == reminder.id }) else { throw FarmError.duplicateReminder }
+        var value = reminder
+        value.title = title
+        reminderRecords = reminders + [value]
+    }
+
+    mutating func completeReminder(id: UUID) throws {
+        var values = reminders
+        guard let index = values.firstIndex(where: { $0.id == id }) else { throw FarmError.missingReminder }
+        values[index].completed = true
+        reminderRecords = values
+    }
+
+    mutating func removeReminder(id: UUID) throws {
+        guard reminders.contains(where: { $0.id == id }) else { throw FarmError.missingReminder }
+        reminderRecords = reminders.filter { $0.id != id }
+    }
+
+    func pendingReminders(now: Date = .now, limit: Int = 32) -> [FarmReminder] {
+        Array(reminders.filter { !$0.completed && $0.due > now && farm(id: $0.farmID) != nil }
+            .sorted {
+                if $0.due != $1.due { return $0.due < $1.due }
+                return $0.id.uuidString < $1.id.uuidString
+            }.prefix(max(0, limit)))
+    }
     var demoPreferences: DemoPreferences { demoPreferencesRecord ?? DemoPreferences() }
 
     mutating func enterDemo(profile: DemoProfile, language: DemoLanguage) throws {
