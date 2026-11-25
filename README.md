@@ -40,3 +40,9 @@ Open an animal profile and select Record medication. The form and history includ
 ## Deworming, health checks and activity history
 
 Record deworming date and drug from an animal profile, with its latest recorded deworming date. Health checks capture date, symptoms, optional temperature (°C) and comments. The source layouts are `fragment_record_deworming.xml`, `item_dewormed_record.xml`, `fragment_farm_health_check.xml`, `item_health_record.xml` and `fragment_animal_diagnosis.xml`. Diagnosis is represented as recorded health observations and existing medication history, not a diagnostic algorithm. The unified timeline combines all four record types on Home and Health. Next-deworming calculations, disease classification, batch operations and server-side rules are excluded because their behavior is unverified. Validation and field optionality are independent demo decisions.
+
+## Reproduction management
+
+Open Reproduction from Home or a female animal's profile. The prototype records heat detection, pregnancy checks, insemination, farrowing and weaning, with a filterable per-animal history. Fields are informed by the uploaded Android layouts: `fragment_record_heat_detection.xml`, `fragment_record_heat_check.xml`, `fragment_record_insemination.xml`, `fragment_record_farrowing.xml` and `fragment_record_weaning.xml`.
+
+Pregnancy and heat results use explicit yes/no selections; insemination and breed values use free text because the original dropdown options are unverified. Female-only eligibility, date restrictions, positive litter rules and optional source/weight data are independent demo validation decisions. No reproductive predictions, automatic piglet registration, parity calculation, batch processing or enforced reproductive state transitions. Existing records remain decodable. The app does not provide veterinary recommendations.
