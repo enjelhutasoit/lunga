@@ -10,7 +10,13 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 enum Palette {
-    static let green = Color(red: 0.12, green: 0.42, blue: 0.24)
+    static let ink = Color(red: 0.12, green: 0.42, blue: 0.24)
+    static let hero = ink
+    static let green = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.65, green: 0.84, blue: 0.52, alpha: 1)
+            : UIColor(red: 0.12, green: 0.42, blue: 0.24, alpha: 1)
+    })
     static let lime = Color(red: 0.82, green: 0.91, blue: 0.59)
     // Accent inspired by the Android dashboard. Darker green remains the accessible text color.
     static let farmAccent = Color(red: 122.0 / 255, green: 185.0 / 255, blue: 37.0 / 255)
@@ -55,7 +61,7 @@ struct Dashboard: View {
                     }.foregroundStyle(.white)
                     Capsule().fill(Palette.farmAccent).frame(height: 5).accessibilityHidden(true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20).background(Palette.green, in: RoundedRectangle(cornerRadius: 22))
+                    .padding(20).background(Palette.hero, in: RoundedRectangle(cornerRadius: 22))
                 Text(language.text("Herd overview", "Muhtasari wa kundi")).font(.title2.bold())
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { metrics }
@@ -122,7 +128,7 @@ struct Metric: View {
     let title: String; let value: Int; let icon: String
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Image(systemName: icon).foregroundStyle(Palette.green).font(.title2)
+            Image(systemName: icon).foregroundStyle(Palette.green).font(.title2).accessibilityHidden(true)
             Text("\(value)").font(.title.bold())
             Text(title).font(.caption).foregroundStyle(.secondary)
         }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(16).background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
@@ -132,9 +138,9 @@ struct ActionRow: View {
     let title: String; let subtitle: String; let icon: String
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).font(.title2).foregroundStyle(Palette.green).frame(width: 42, height: 42).background(Palette.lime.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
-            VStack(alignment: .leading, spacing: 4) { Text(title).font(.headline); Text(subtitle).font(.caption).foregroundStyle(.secondary) }
-            Spacer(); Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-        }.padding(14).background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            Image(systemName: icon).font(.title2).foregroundStyle(Palette.ink).frame(width: 42, height: 42).background(Palette.lime, in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 4) { Text(title).font(.headline); Text(subtitle).font(.caption).foregroundStyle(.secondary) }.fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8); Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
+        }.padding(14).background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16)).accessibilityElement(children: .combine)
     }
 }

@@ -27,19 +27,19 @@ struct MarketplaceView: View {
                 Label("Simulation only — no real marketplace or payments", systemImage: "info.circle")
                     .font(.subheadline).foregroundStyle(.secondary)
                 NavigationLink { MyAnimalListingsView() } label: {
-                    LabeledContent("My listings", value: store.herd.availableListings.count.formatted())
+                    LabeledContent(language.text("My listings", "Matangazo yangu"), value: store.herd.availableListings.count.formatted())
                 }
                 Button { addListing = true } label: { Label("List an animal", systemImage: "plus.circle") }
                 Button { showOrders = true } label: { Label("Demo order history", systemImage: "clock") }
             }
-            Section("Sample product catalog") {
+            Section(language.text("Sample product catalog", "Orodha ya bidhaa za mfano")) {
                 if products.isEmpty { Text("No matching products").foregroundStyle(.secondary) }
                 ForEach(products) { product in
                     VStack(alignment: .leading, spacing: 9) {
                         HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: product.symbol).font(.title2).foregroundStyle(Palette.green)
+                            Image(systemName: product.symbol).font(.title2).foregroundStyle(Palette.ink)
                                 .frame(width: 48, height: 48)
-                                .background(Palette.lime.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+                                .background(Palette.lime, in: RoundedRectangle(cornerRadius: 12))
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(product.name).font(.headline)
@@ -78,6 +78,7 @@ struct MarketplaceView: View {
 }
 
 struct MyAnimalListingsView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @State private var add = false
     @State private var removing: UUID?
@@ -117,20 +118,21 @@ struct MyAnimalListingsView: View {
                 }
             }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle("My listings")
+        }.navigationTitle(language.text("My listings", "Matangazo yangu"))
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Add listing", systemImage: "plus") } } }
             .sheet(isPresented: $add) { NavigationStack { AnimalListingForm() } }
             .confirmationDialog("Remove this local listing?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { id in
-                Button("Remove", role: .destructive) {
+                Button(language.text("Remove", "Ondoa"), role: .destructive) {
                     do { try store.removeListing(id: id) } catch { self.error = error.localizedDescription }
                     removing = nil
                 }
-                Button("Cancel", role: .cancel) { removing = nil }
+                Button(language.text("Cancel", "Ghairi"), role: .cancel) { removing = nil }
             }
     }
 }
 
 struct AnimalListingForm: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var pigID: UUID?
@@ -142,20 +144,20 @@ struct AnimalListingForm: View {
     var body: some View {
         Form {
             Section("Animal listing") {
-                Picker("Animal", selection: $pigID) {
+                Picker(language.text("Animal", "Mnyama"), selection: $pigID) {
                     Text("Select an animal").tag(nil as UUID?)
                     ForEach(eligible) { pig in Text(pig.tag + " · " + pig.breed).tag(Optional(pig.id)) }
                 }
                 if eligible.isEmpty { Text("No unlisted active animals").foregroundStyle(.secondary) }
                 TextField("Price (whole TZS)", text: $amount).keyboardType(.numberPad)
-                TextField("Description", text: $description, axis: .vertical).lineLimit(3...6)
+                TextField(language.text("Description", "Maelezo"), text: $description, axis: .vertical).lineLimit(3...6)
             }
             Section { Text("This is a local draft listing. Nothing is sent to a server or shared with other users.").font(.caption).foregroundStyle(.secondary) }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle("List animal").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("List animal", "Tangaza mnyama")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold).disabled(eligible.isEmpty) }
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold).disabled(eligible.isEmpty) }
             }
     }
     private func save() {
@@ -168,6 +170,7 @@ struct AnimalListingForm: View {
 }
 
 struct DemoCheckoutView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Binding var quantities: [String: Int]
@@ -176,7 +179,7 @@ struct DemoCheckoutView: View {
     private var lines: [MarketOrderLine]? { try? store.herd.orderPreview(quantities: quantities) }
     var body: some View {
         List {
-            Section("Cart") {
+            Section(language.text("Cart", "Kikapu")) {
                 if quantities.isEmpty { Text("Cart is empty").foregroundStyle(.secondary) }
                 ForEach(quantities.keys.sorted(), id: \.self) { id in
                     if let product = MarketProduct.catalog.first(where: { $0.id == id }) {
@@ -184,13 +187,13 @@ struct DemoCheckoutView: View {
                             Text(product.name).font(.headline)
                             LabeledContent("Quantity", value: String(quantities[id, default: 0]))
                             LabeledContent("Unit price", value: product.priceTZS.formatted() + " TZS")
-                            Button("Remove", role: .destructive) { quantities.removeValue(forKey: id) }.buttonStyle(.borderless)
+                            Button(language.text("Remove", "Ondoa"), role: .destructive) { quantities.removeValue(forKey: id) }.buttonStyle(.borderless)
                         }
                     }
                 }
             }
             if let lines {
-                Section("Order summary") {
+                Section(language.text("Order summary", "Muhtasari wa oda")) {
                     LabeledContent("Subtotal (TZS)", value: lines.reduce(Decimal.zero) { $0 + $1.total }.formatted())
                     LabeledContent("Shipping / tax", value: "Not simulated")
                     LabeledContent("Demo total (TZS)", value: lines.reduce(Decimal.zero) { $0 + $1.total }.formatted()).fontWeight(.semibold)
@@ -201,11 +204,11 @@ struct DemoCheckoutView: View {
             }
             Section { Text("No money is collected, no shipment is arranged, and no financial record is created.").font(.caption).foregroundStyle(.secondary) }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle("Demo checkout").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+        }.navigationTitle(language.text("Demo checkout", "Malipo ya majaribio")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Done", "Maliza")) { dismiss() } } }
             .confirmationDialog("Save simulated order?", isPresented: $confirm, titleVisibility: .visible) {
                 Button("Confirm demo order", action: place)
-                Button("Cancel", role: .cancel) {}
+                Button(language.text("Cancel", "Ghairi"), role: .cancel) {}
             }
     }
     private func place() {
@@ -218,6 +221,7 @@ struct DemoCheckoutView: View {
 }
 
 struct DemoOrderHistoryView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     var body: some View {
@@ -236,8 +240,8 @@ struct DemoOrderHistoryView: View {
                     Text(order.date.formatted(date: .abbreviated, time: .shortened) + " · Simulated")
                 }
             }
-        }.navigationTitle("Demo orders").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+        }.navigationTitle(language.text("Demo orders", "Oda za majaribio")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Done", "Maliza")) { dismiss() } } }
     }
 }
 

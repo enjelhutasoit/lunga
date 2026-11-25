@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 struct LivestockProceduresView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     let pigID: UUID
     @State private var entry: LivestockProcedureKind?
@@ -22,13 +23,13 @@ struct LivestockProceduresView: View {
         if let pig = store.herd.pigs.first(where: { $0.id == pigID }) {
             List {
                 if pig.status == .active {
-                    Section("Record activity") {
+                    Section(language.text("Record activity", "Rekodi shughuli")) {
                         ForEach(eligible(pig)) { kind in
                             Button { entry = kind } label: { Label(kind.rawValue, systemImage: "plus.circle") }
                         }
                     }
                 }
-                Section("History") {
+                Section(language.text("History", "Historia")) {
                     if pig.procedures.isEmpty { Text("No procedure or feeding records").foregroundStyle(.secondary) }
                     ForEach(pig.procedures.sorted { $0.date > $1.date }) { item in
                         VStack(alignment: .leading, spacing: 6) {
@@ -40,13 +41,14 @@ struct LivestockProceduresView: View {
                     }
                 }
                 Section { Text("Historical entries only. No procedure instructions, dosage guidance or feeding recommendations.").font(.caption).foregroundStyle(.secondary) }
-            }.navigationTitle("Livestock records")
+            }.navigationTitle(language.text("Livestock records", "Rekodi za mifugo"))
                 .sheet(item: $entry) { kind in NavigationStack { LivestockProcedureForm(pig: pig, kind: kind) } }
-        } else { ContentUnavailableView("Animal not found", systemImage: "tag") }
+        } else { ContentUnavailableView(language.text("Animal not found", "Mnyama hajapatikana"), systemImage: "tag") }
     }
 }
 
 struct LivestockProcedureForm: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
@@ -57,8 +59,8 @@ struct LivestockProcedureForm: View {
     @State private var error: String?
     var body: some View {
         Form {
-            Section("Animal") {
-                LabeledContent("Animal ID", value: pig.tag)
+            Section(language.text("Animal", "Mnyama")) {
+                LabeledContent(language.text("Animal ID", "Kitambulisho cha mnyama"), value: pig.tag)
                 DatePicker("Recorded date", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
             }
             Section("Recorded details") {
@@ -69,8 +71,8 @@ struct LivestockProcedureForm: View {
             if let error { Text(error).foregroundStyle(.red) }
         }.navigationTitle(kind.rawValue).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
             }
     }
     private func save() {

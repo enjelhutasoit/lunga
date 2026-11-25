@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 struct ReproductionOverview: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     private var females: [Pig] { store.herd.records().filter { $0.sex == .female } }
     var body: some View {
@@ -29,11 +30,12 @@ struct ReproductionOverview: View {
                     }
                 }
             }
-        }.navigationTitle("Reproduction")
+        }.navigationTitle(language.text("Reproduction", "Uzazi"))
     }
 }
 
 struct ReproductionHistory: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     let pigID: UUID
     @State private var entry: ReproductionKind?
@@ -41,21 +43,21 @@ struct ReproductionHistory: View {
     var body: some View {
         if let pig = store.herd.pigs.first(where: { $0.id == pigID && $0.sex == .female }) {
             List {
-                Section("Record activity") {
+                Section(language.text("Record activity", "Rekodi shughuli")) {
                     ForEach(ReproductionKind.allCases) { kind in
                         Button { entry = kind } label: { Label(kind.rawValue, systemImage: "plus.circle") }.disabled(pig.status != .active)
                     }
                 }
-                Section("History") {
-                    Picker("Type", selection: $filter) {
-                        Text("All").tag(nil as ReproductionKind?)
+                Section(language.text("History", "Historia")) {
+                    Picker(language.text("Type", "Aina"), selection: $filter) {
+                        Text(language.text("All", "Zote")).tag(nil as ReproductionKind?)
                         ForEach(ReproductionKind.allCases) { kind in Text(kind.rawValue).tag(Optional(kind)) }
                     }
                     let records = pig.reproduction.filter { filter == nil || $0.details.kind == filter }.sorted {
                         if $0.date != $1.date { return $0.date > $1.date }
                         return $0.id.uuidString < $1.id.uuidString
                     }
-                    if records.isEmpty { Text("No matching records").foregroundStyle(.secondary) }
+                    if records.isEmpty { Text(language.text("No matching records", "Hakuna rekodi zinazolingana")).foregroundStyle(.secondary) }
                     ForEach(records) { record in ReproductionRow(record: record) }
                 }
                 Section { Text("Records are observations and historical entries, not reproductive predictions or treatment recommendations.").font(.caption).foregroundStyle(.secondary) }
@@ -68,6 +70,7 @@ struct ReproductionHistory: View {
 }
 
 struct ReproductionRow: View {
+    @Environment(\.demoLanguage) private var language
     let record: ReproductionRecord
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -81,7 +84,7 @@ struct ReproductionRow: View {
             case let .insemination(type, boarID, source, phone):
                 LabeledContent("Insemination type", value: type)
                 if let boarID { LabeledContent("Boar ID", value: boarID) }
-                if let source { LabeledContent("Source", value: source) }
+                if let source { LabeledContent(language.text("Source", "Chanzo"), value: source) }
                 if let phone { LabeledContent("Source phone", value: phone) }
             case let .farrowing(alive, dead, mummified, weight):
                 LabeledContent("Alive", value: alive.formatted())
@@ -98,6 +101,7 @@ struct ReproductionRow: View {
 }
 
 struct ReproductionForm: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
@@ -110,8 +114,8 @@ struct ReproductionForm: View {
     @State private var error: String?
     var body: some View {
         Form {
-            Section("Animal") {
-                LabeledContent("Animal ID", value: pig.tag)
+            Section(language.text("Animal", "Mnyama")) {
+                LabeledContent(language.text("Animal ID", "Kitambulisho cha mnyama"), value: pig.tag)
                 if kind == .heatDetection || kind == .insemination {
                     LabeledContent("Animal age", value: age)
                 }
@@ -144,8 +148,8 @@ struct ReproductionForm: View {
             if let error { Text(error).foregroundStyle(.red) }
         }.navigationTitle(kind.rawValue).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
             }
     }
     private var age: String {

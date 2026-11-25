@@ -10,28 +10,30 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 struct DispositionRow: View {
+    @Environment(\.demoLanguage) private var language
     let record: AnimalDisposition
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LabeledContent("Status", value: record.details.status.rawValue)
-            LabeledContent("Date", value: record.date.formatted(date: .abbreviated, time: .omitted))
+            LabeledContent(language.text("Status", "Hali"), value: record.details.status.rawValue)
+            LabeledContent(language.text("Date", "Tarehe"), value: record.date.formatted(date: .abbreviated, time: .omitted))
             switch record.details {
             case let .sale(amount, reason, details, name, phone):
                 LabeledContent("Amount (TZS)", value: amount.formatted())
-                LabeledContent("Reason", value: reason)
-                if let details { LabeledContent("Sale details", value: details) }
+                LabeledContent(language.text("Reason", "Sababu"), value: reason)
+                if let details { LabeledContent(language.text("Sale details", "Taarifa za mauzo"), value: details) }
                 if let name { LabeledContent("Buyer name", value: name) }
                 if let phone { LabeledContent("Buyer phone", value: phone) }
             case let .death(type, disease, reason):
                 LabeledContent("Death type", value: type)
                 if let disease { LabeledContent("Disease type", value: disease) }
-                LabeledContent("Reason", value: reason)
+                LabeledContent(language.text("Reason", "Sababu"), value: reason)
             }
         }.font(.subheadline)
     }
 }
 
 struct DispositionForm: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
@@ -44,9 +46,9 @@ struct DispositionForm: View {
     private var isSale: Bool { status == .sold }
     var body: some View {
         Form {
-            Section("Animal") {
-                LabeledContent("Animal ID", value: pig.tag)
-                DatePicker("Date", selection: $date, in: min(Calendar.current.startOfDay(for: pig.latestRecordDate), Date.now)...Date.now, displayedComponents: .date)
+            Section(language.text("Animal", "Mnyama")) {
+                LabeledContent(language.text("Animal ID", "Kitambulisho cha mnyama"), value: pig.tag)
+                DatePicker(language.text("Date", "Tarehe"), selection: $date, in: min(Calendar.current.startOfDay(for: pig.latestRecordDate), Date.now)...Date.now, displayedComponents: .date)
             }
             Section(isSale ? "Sale details" : "Death details") {
                 if isSale {
@@ -56,7 +58,7 @@ struct DispositionForm: View {
                     TextField("Death type", text: $deathType)
                     TextField("Disease type (optional)", text: $disease)
                 }
-                TextField("Reason", text: $reason, axis: .vertical).lineLimit(2...4)
+                TextField(language.text("Reason", "Sababu"), text: $reason, axis: .vertical).lineLimit(2...4)
             }
             if isSale {
                 Section("Buyer (optional)") {
@@ -68,12 +70,12 @@ struct DispositionForm: View {
             if let error { Text(error).foregroundStyle(.red) }
         }.navigationTitle(isSale ? "Record sale" : "Record death").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { confirm = true } }
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi")) { confirm = true } }
             }
             .confirmationDialog("Finalize animal record?", isPresented: $confirm, titleVisibility: .visible) {
                 Button(isSale ? "Confirm sale" : "Confirm death", role: .destructive, action: save)
-                Button("Cancel", role: .cancel) { }
+                Button(language.text("Cancel", "Ghairi"), role: .cancel) { }
             }
     }
     private func save() {

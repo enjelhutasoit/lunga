@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 struct AnimalQRView: View {
+    @Environment(\.demoLanguage) private var language
     let pig: Pig
     private var payload: String { AnimalQR.payload(for: pig.id) }
     private var image: UIImage? {
@@ -34,11 +35,12 @@ struct AnimalQRView: View {
                 Text("The code contains only a local record identifier. It works when the corresponding record exists on the receiving device; Android QR compatibility is not established.")
                     .font(.caption).foregroundStyle(.secondary)
             }.padding(24)
-        }.navigationTitle("Animal QR code")
+        }.navigationTitle(language.text("Animal QR code", "Msimbo wa QR wa mnyama"))
     }
 }
 
 struct AnimalLookupView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var payload = ""
@@ -49,7 +51,7 @@ struct AnimalLookupView: View {
         Form {
             Section("QR identifier") {
                 TextField("Paste local QR identifier", text: $payload).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button("Find animal") { scanned = true }
+                Button(language.text("Find animal", "Tafuta mnyama")) { scanned = true }
                 Button { requestCamera() } label: { Label("Scan QR with camera", systemImage: "qrcode.viewfinder") }
                 if let cameraError { Text(cameraError).font(.caption).foregroundStyle(.secondary) }
             }
@@ -60,8 +62,8 @@ struct AnimalLookupView: View {
                     } else { Text("No matching local animal. Check the QR identifier.").foregroundStyle(.secondary) }
                 }
             }
-        }.navigationTitle("Animal lookup").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+        }.navigationTitle(language.text("Animal lookup", "Tafuta mnyama")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Done", "Maliza")) { dismiss() } } }
             .onChange(of: payload) { _, _ in scanned = false }
             .sheet(isPresented: $camera) {
                 NavigationStack {
@@ -72,8 +74,8 @@ struct AnimalLookupView: View {
                         cameraError = message
                         camera = false
                     }
-                    .navigationTitle("Scan QR").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { camera = false } } }
+                    .navigationTitle(language.text("Scan QR", "Changanua QR")).navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { camera = false } } }
                 }
             }
     }
