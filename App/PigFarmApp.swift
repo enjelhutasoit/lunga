@@ -20,6 +20,7 @@ import Observation
     }
     func add(_ pig: Pig) throws { var next = herd; try next.add(pig); try save(next) }
     func vaccinate(_ id: UUID, _ record: Vaccination) throws { var next = herd; try next.vaccinate(pigID: id, record: record); try save(next) }
+    func medicate(_ id: UUID, _ record: Medication) throws { var next = herd; try next.medicate(pigID: id, record: record); try save(next) }
     private func save(_ next: Herd) throws {
         if let loadWarning { throw NSError(domain: "FarmStore", code: 1, userInfo: [NSLocalizedDescriptionKey: loadWarning]) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -82,7 +83,7 @@ struct Dashboard: View {
                 Text("Farm activities").font(.title2.bold())
                 Button { add = true } label: { ActionRow(title: "Register an animal", subtitle: "Add a pig to your herd", icon: "plus.circle.fill") }.buttonStyle(.plain)
                 Button { tab = .records } label: { ActionRow(title: "Animal records", subtitle: "Browse and manage your herd", icon: "list.bullet.rectangle") }.buttonStyle(.plain)
-                Button { tab = .health } label: { ActionRow(title: "Vaccination records", subtitle: "View recorded health activity", icon: "syringe") }.buttonStyle(.plain)
+                Button { tab = .health } label: { ActionRow(title: "Animal health records", subtitle: "Vaccinations and medications", icon: "cross.case") }.buttonStyle(.plain)
                 HStack {
                     Text("Recent activity").font(.title2.bold())
                     Spacer()
@@ -175,7 +176,11 @@ struct RecordsView: View {
 struct PigDetail: View {
     @Environment(FarmStore.self) private var store
     let id: UUID
-    @State private var add = false
+    private enum Entry: String, Identifiable {
+        case vaccination, medication
+        var id: String { rawValue }
+    }
+    @State private var entry: Entry?
     var body: some View {
         if let pig = store.herd.pigs.first(where: { $0.id == id }) {
             List {
@@ -199,8 +204,11 @@ struct PigDetail: View {
                     }.padding(.vertical, 8)
                 }
                 Section {
-                    Button { add = true } label: {
-                        Label("Record vaccination", systemImage: "plus.circle.fill").font(.headline)
+                    Button { entry = .vaccination } label: {
+                        Label("Record vaccination", systemImage: "syringe").font(.headline)
+                    }
+                    Button { entry = .medication } label: {
+                        Label("Record medication", systemImage: "cross.case").font(.headline)
                     }
                 }
                 Section("Origin and family") {
@@ -216,7 +224,18 @@ struct PigDetail: View {
                     ForEach(pig.vaccinations.sorted { $0.date > $1.date }) { VaccinationRow(record: $0) }
 
                 }
-            }.navigationTitle(pig.tag).sheet(isPresented: $add) { NavigationStack { VaccinationForm(pig: pig) } }
+                Section("Medication history") {
+                    if pig.medications.isEmpty { Text("No medications recorded").foregroundStyle(.secondary) }
+                    ForEach(pig.medications.sorted { $0.date > $1.date }) { MedicationRow(record: $0) }
+                }
+            }.navigationTitle(pig.tag).sheet(item: $entry) { item in
+                NavigationStack {
+                    switch item {
+                    case .vaccination: VaccinationForm(pig: pig)
+                    case .medication: MedicationForm(pig: pig)
+                    }
+                }
+            }
         } else { ContentUnavailableView("Animal not found", systemImage: "questionmark.folder") }
     }
     private func ageLabel(for pig: Pig) -> String {
@@ -338,18 +357,97 @@ struct VaccinationRow: View {
         }.font(.subheadline).padding(.vertical, 6)
     }
 }
+struct MedicationForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let pig: Pig
+    @State private var drug = "", disease = "", duration = "", quantity = "", withdrawal = ""
+    @State private var vetName = "", vetPhone = ""
+    @State private var date = Date.now
+    @State private var hasExpiry = false
+    @State private var expiry = Date.now
+    @State private var error: String?
+    var body: some View {
+        Form {
+            Section("Animal") { LabeledContent("Animal ID", value: pig.tag) }
+            Section("Medication details") {
+                TextField("Drug used", text: $drug)
+                TextField("Disease type", text: $disease)
+                DatePicker("Date of diagnosis", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+                TextField("Drug duration (days)", text: $duration).keyboardType(.numberPad)
+                Toggle("Record drug expiry date", isOn: $hasExpiry)
+                if hasExpiry { DatePicker("Drug expiry date", selection: $expiry, displayedComponents: .date) }
+                TextField("Drug quantity (ml)", text: $quantity).keyboardType(.decimalPad)
+                TextField("Withdrawal time (days)", text: $withdrawal).keyboardType(.numberPad)
+            }
+            Section("Veterinarian (optional)") {
+                TextField("Vet name", text: $vetName)
+                TextField("Vet phone number", text: $vetPhone).keyboardType(.phonePad)
+            }
+            if let error { Section { Text(error).foregroundStyle(.red) } }
+            Section { Text("Record supplied values only. This demo does not recommend treatment or determine safe withdrawal periods.").font(.caption).foregroundStyle(.secondary) }
+        }.navigationTitle("Record medication").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+            }
+    }
+    private func wholeNumber(_ text: String, error: FarmError) throws -> Int? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        guard let number = Int(trimmed) else { throw error }
+        return number
+    }
+    private func volume() throws -> Double? {
+        let trimmed = quantity.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let separator = Locale.current.decimalSeparator ?? "."
+        guard let number = Double(trimmed.replacingOccurrences(of: separator, with: ".")), number.isFinite else { throw FarmError.invalidQuantity }
+        return number
+    }
+    private func save() {
+        do {
+            let record = Medication(drug: drug, disease: disease, date: date,
+                durationDays: try wholeNumber(duration, error: .invalidDuration),
+                expiryDate: hasExpiry ? expiry : nil, quantityML: try volume(),
+                withdrawalDays: try wholeNumber(withdrawal, error: .invalidWithdrawal),
+                vetName: vetName, vetPhone: vetPhone)
+            try store.medicate(pig.id, record)
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+struct MedicationRow: View {
+    let record: Medication
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(record.drug).font(.headline)
+            LabeledContent("Disease type", value: record.disease)
+            LabeledContent("Date of diagnosis", value: record.date.formatted(date: .abbreviated, time: .omitted))
+            if let duration = record.durationDays { LabeledContent("Drug duration (days)", value: duration.formatted()) }
+            if let expiry = record.expiryDate { LabeledContent("Drug expiry date", value: expiry.formatted(date: .abbreviated, time: .omitted)) }
+            if let quantity = record.quantityML { LabeledContent("Drug quantity (ml)", value: quantity.formatted()) }
+            if let days = record.withdrawalDays { LabeledContent("Withdrawal time (days)", value: days.formatted()) }
+            if let vet = record.vetName { LabeledContent("Vet name", value: vet) }
+            if let phone = record.vetPhone { LabeledContent("Vet phone number", value: phone) }
+        }.font(.subheadline).padding(.vertical, 6)
+    }
+}
 struct HealthView: View {
     @Environment(FarmStore.self) private var store
     var body: some View {
         List {
-            Section("Vaccination records") {
+            Section("Animal health records") {
                 ForEach(store.herd.pigs) { pig in
                     NavigationLink { PigDetail(id: pig.id) } label: {
-                        HStack { VStack(alignment: .leading, spacing: 5) { Text(pig.tag).font(.headline); Text(pig.breed).font(.caption).foregroundStyle(.secondary) }; Spacer(); Text("\(pig.vaccinations.count) recorded").font(.subheadline).foregroundStyle(.secondary) }
+                        HStack { VStack(alignment: .leading, spacing: 5) { Text(pig.tag).font(.headline); Text(pig.breed).font(.caption).foregroundStyle(.secondary) }; Spacer(); VStack(alignment: .trailing, spacing: 4) {
+                            Text("\(pig.vaccinations.count) vaccinations")
+                            Text("\(pig.medications.count) medications")
+                        }.font(.caption).foregroundStyle(.secondary) }
                     }
                 }
             }
-            Section { Text("Records show entered vaccinations only; they do not establish an animal's health or vaccination status.").font(.caption).foregroundStyle(.secondary) }
+            Section { Text("Records show entered vaccinations and medications only; they do not establish an animal's health or treatment status.").font(.caption).foregroundStyle(.secondary) }
         }.navigationTitle("Animal health")
     }
 }
