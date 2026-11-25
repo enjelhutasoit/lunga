@@ -1,0 +1,51 @@
+import Foundation
+
+enum FarmError: LocalizedError, Equatable {
+    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate, invalidDisposition, inactiveAnimal, invalidFarmCost, duplicateCost, invalidReportPeriod, invalidListing, duplicateListing, missingListing, invalidOrder, insufficientStock, invalidDemoProfile, invalidProcedure, duplicateProcedure, invalidReminder, missingReminder, duplicateReminder
+    var errorDescription: String? {
+        switch self {
+        case .invalidFields: "Enter a tag, breed and valid positive weight."
+        case .duplicateTag: "An animal with this tag already exists."
+        case .missingPig: "This animal no longer exists."
+        case .futureDate: "The date cannot be in the future."
+        case .invalidVaccination: "Enter a vaccine type and a valid administration date."
+        case .invalidQuantity: "Drug quantity must be a positive number."
+        case .invalidWithdrawal: "Withdrawal time must be a nonnegative whole number of days."
+        case .invalidCost: "Cost must be a nonnegative number."
+        case .invalidMedication: "Enter the drug, disease type and a valid record date."
+        case .invalidDuration: "Drug duration must be a positive whole number of days."
+        case .invalidDeworming: "Enter the drug and a valid record date."
+        case .invalidHealthCheck: "Enter observed symptoms and a valid record date."
+        case .invalidTemperature: "Enter a positive, finite temperature in Celsius."
+        case .reproductionRequiresFemale: "Select a female animal for this record."
+        case .invalidReproduction: "Enter the required reproduction details and a valid record date."
+        case .invalidLitter: "Enter valid piglet counts, breed and positive weight where applicable."
+        case .invalidFarm: "Enter farm name, type, country, region, location and a nonnegative employee count."
+        case .duplicateFarm: "A farm with that name already exists."
+        case .missingFarm: "The selected farm no longer exists."
+        case .invalidRoom: "Enter a room name."
+        case .duplicateRoom: "A room with that name already exists on this farm."
+        case .missingRoom: "The room does not belong to the selected farm."
+        case .invalidMovement: "Choose a different destination and a date on or after the latest movement."
+        case .invalidProfile: "Enter a breed and use different tags for the animal and its parents."
+        case .invalidWeight: "Enter a positive finite weight and a date on or after birth."
+        case .duplicateWeightDate: "A weight has already been recorded for this day."
+        case .invalidDisposition: "Enter a valid reason, amount or death type, and a date not before existing records."
+        case .inactiveAnimal: "This animal is sold or deceased. Its history is read-only."
+        case .invalidFarmCost: "Enter a description and a positive amount in whole Tanzanian shillings."
+        case .duplicateCost: "This cost has already been recorded."
+        case .invalidReportPeriod: "Choose a start date on or before the end date."
+        case .invalidListing: "Choose an active animal and enter a positive price and description."
+        case .duplicateListing: "This animal already has a listing."
+        case .missingListing: "The listing no longer exists."
+        case .invalidOrder: "Choose products and valid quantities."
+        case .insufficientStock: "A product no longer has enough simulated stock."
+        case .invalidDemoProfile: "Enter a display name."
+        case .invalidProcedure: "Enter a valid procedure, description, date and feed quantity where applicable."
+        case .duplicateProcedure: "This procedure has already been recorded."
+        case .invalidReminder: "Enter a title and a future date for an existing farm."
+        case .missingReminder: "The reminder no longer exists."
+        case .duplicateReminder: "This reminder already exists."
+        }
+    }
+}
