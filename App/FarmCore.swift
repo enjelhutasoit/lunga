@@ -14,6 +14,18 @@ struct Vaccination: Identifiable, Codable, Equatable, Sendable {
     var vetPhone: String? = nil
     var costTZS: Double? = nil
 }
+struct Medication: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var drug: String
+    var disease: String
+    var date: Date
+    var durationDays: Int? = nil
+    var expiryDate: Date? = nil
+    var quantityML: Double? = nil
+    var withdrawalDays: Int? = nil
+    var vetName: String? = nil
+    var vetPhone: String? = nil
+}
 struct Pig: Identifiable, Codable, Equatable, Sendable {
     var id = UUID()
     var tag: String
@@ -26,9 +38,12 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
     var sireTag: String? = nil
     var damTag: String? = nil
     var healthNotes: String? = nil
+    // Optional storage preserves decoding of pre-medication JSON records.
+    var medicationRecords: [Medication]? = nil
+    var medications: [Medication] { medicationRecords ?? [] }
 }
 enum FarmError: LocalizedError, Equatable {
-    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost
+    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration
     var errorDescription: String? {
         switch self {
         case .invalidFields: "Enter a tag, breed and valid positive weight."
@@ -39,6 +54,8 @@ enum FarmError: LocalizedError, Equatable {
         case .invalidQuantity: "Drug quantity must be a positive number."
         case .invalidWithdrawal: "Withdrawal time must be a nonnegative whole number of days."
         case .invalidCost: "Cost must be a nonnegative number."
+        case .invalidMedication: "Enter the drug, disease type and a valid record date."
+        case .invalidDuration: "Drug duration must be a positive whole number of days."
         }
     }
 }
@@ -87,6 +104,25 @@ struct Herd: Codable, Equatable, Sendable {
         value.vetName = cleaned(value.vetName)
         value.vetPhone = cleaned(value.vetPhone)
         pigs[index].vaccinations.append(value)
+    }
+    mutating func medicate(pigID: UUID, record: Medication, now: Date = .now) throws {
+        guard let index = pigs.firstIndex(where: { $0.id == pigID }) else { throw FarmError.missingPig }
+        var value = record
+        value.drug = record.drug.trimmingCharacters(in: .whitespacesAndNewlines)
+        value.disease = record.disease.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.drug.isEmpty, !value.disease.isEmpty else { throw FarmError.invalidMedication }
+        guard value.date <= now else { throw FarmError.futureDate }
+        guard value.date >= Calendar.current.startOfDay(for: pigs[index].birthDate) else { throw FarmError.invalidMedication }
+        if let days = value.durationDays, days <= 0 { throw FarmError.invalidDuration }
+        if let quantity = value.quantityML, !quantity.isFinite || quantity <= 0 { throw FarmError.invalidQuantity }
+        if let days = value.withdrawalDays, days < 0 { throw FarmError.invalidWithdrawal }
+        func cleaned(_ text: String?) -> String? {
+            guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return text
+        }
+        value.vetName = cleaned(value.vetName)
+        value.vetPhone = cleaned(value.vetPhone)
+        pigs[index].medicationRecords = pigs[index].medications + [value]
     }
     static var sample: Herd {
         let now = Date()
