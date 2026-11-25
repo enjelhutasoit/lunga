@@ -269,6 +269,7 @@ struct Herd: Codable, Equatable, Sendable {
         guard !value.tag.isEmpty, !value.breed.isEmpty, value.weight.isFinite, value.weight > 0 else { throw FarmError.invalidFields }
         guard value.birthDate <= now else { throw FarmError.futureDate }
         guard !pigs.contains(where: { $0.tag.caseInsensitiveCompare(value.tag) == .orderedSame }) else { throw FarmError.duplicateTag }
+        guard !pigs.contains(where: { $0.id == value.id }) else { throw FarmError.duplicateAnimalID }
         func cleaned(_ text: String?) -> String? {
             guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
             return text
@@ -277,6 +278,7 @@ struct Herd: Codable, Equatable, Sendable {
         value.sireTag = cleaned(value.sireTag)
         value.damTag = cleaned(value.damTag)
         value.healthNotes = cleaned(value.healthNotes)
+        guard AnimalIdentityValidation.validParentTags(animalTag: value.tag, sireTag: value.sireTag, damTag: value.damTag) else { throw FarmError.invalidProfile }
         try validateDestination(farmID: value.assignedFarmID, roomID: value.roomID)
         pigs.append(value)
     }
@@ -290,9 +292,7 @@ struct Herd: Codable, Equatable, Sendable {
         let pig = pigs[index]
         guard let breed = clean(update.breed) else { throw FarmError.invalidProfile }
         let sire = clean(update.sireTag), dam = clean(update.damTag)
-        if let sire, sire.caseInsensitiveCompare(pig.tag) == .orderedSame { throw FarmError.invalidProfile }
-        if let dam, dam.caseInsensitiveCompare(pig.tag) == .orderedSame { throw FarmError.invalidProfile }
-        if let sire, let dam, sire.caseInsensitiveCompare(dam) == .orderedSame { throw FarmError.invalidProfile }
+        guard AnimalIdentityValidation.validParentTags(animalTag: pig.tag, sireTag: sire, damTag: dam) else { throw FarmError.invalidProfile }
         pigs[index].breed = breed
         pigs[index].source = clean(update.source)
         pigs[index].sireTag = sire
