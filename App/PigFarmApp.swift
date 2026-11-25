@@ -23,6 +23,11 @@ import Observation
     func medicate(_ id: UUID, _ record: Medication) throws { var next = herd; try next.medicate(pigID: id, record: record); try save(next) }
     func deworm(_ id: UUID, _ record: Deworming) throws { var next = herd; try next.deworm(pigID: id, record: record); try save(next) }
     func recordHealthCheck(_ id: UUID, _ record: HealthCheck) throws { var next = herd; try next.recordHealthCheck(pigID: id, record: record); try save(next) }
+    func recordReproduction(_ id: UUID, _ record: ReproductionRecord) throws {
+        var next = herd
+        try next.recordReproduction(pigID: id, record: record)
+        try save(next)
+    }
     private func save(_ next: Herd) throws {
         if let loadWarning { throw NSError(domain: "FarmStore", code: 1, userInfo: [NSLocalizedDescriptionKey: loadWarning]) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -82,6 +87,9 @@ struct Dashboard: View {
                 Button { add = true } label: { ActionRow(title: "Register an animal", subtitle: "Add a pig to your herd", icon: "plus.circle.fill") }.buttonStyle(.plain)
                 Button { tab = .records } label: { ActionRow(title: "Animal records", subtitle: "Browse and manage your herd", icon: "list.bullet.rectangle") }.buttonStyle(.plain)
                 Button { tab = .health } label: { ActionRow(title: "Animal health records", subtitle: "Vaccinations, medications and health checks", icon: "cross.case") }.buttonStyle(.plain)
+                NavigationLink { ReproductionOverview() } label: {
+                    ActionRow(title: "Reproduction", subtitle: "Heat, pregnancy, insemination and litter records", icon: "heart.text.square")
+                }.buttonStyle(.plain)
                 HStack {
                     Text("Recent activity").font(.title2.bold())
                     Spacer()
@@ -208,6 +216,13 @@ struct PigDetail: View {
                     }
                     Button { entry = .check } label: {
                         Label("Record health check", systemImage: "stethoscope").font(.headline)
+                    }
+                }
+                if pig.sex == .female {
+                    Section("Reproduction") {
+                        NavigationLink { ReproductionHistory(pigID: pig.id) } label: {
+                            LabeledContent("Reproduction records", value: pig.reproduction.count.formatted())
+                        }
                     }
                 }
                 Section("Origin and family") {
@@ -568,5 +583,182 @@ struct HealthView: View {
             }
             Section { Text("Recorded observations do not establish an animal's health or treatment status.").font(.caption).foregroundStyle(.secondary) }
         }.navigationTitle("Animal health")
+    }
+}
+
+struct ReproductionOverview: View {
+    @Environment(FarmStore.self) private var store
+    private var females: [Pig] { store.herd.records().filter { $0.sex == .female } }
+    var body: some View {
+        List {
+            if females.isEmpty {
+                ContentUnavailableView("No female animals", systemImage: "tag", description: Text("Register a female animal to record reproduction."))
+            }
+            ForEach(females) { pig in
+                NavigationLink { ReproductionHistory(pigID: pig.id) } label: {
+                    LabeledContent {
+                        Text(pig.reproduction.count.formatted() + " records").foregroundStyle(.secondary)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(pig.tag).font(.headline)
+                            Text(pig.breed).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }.navigationTitle("Reproduction")
+    }
+}
+
+struct ReproductionHistory: View {
+    @Environment(FarmStore.self) private var store
+    let pigID: UUID
+    @State private var entry: ReproductionKind?
+    @State private var filter: ReproductionKind?
+    var body: some View {
+        if let pig = store.herd.pigs.first(where: { $0.id == pigID && $0.sex == .female }) {
+            List {
+                Section("Record activity") {
+                    ForEach(ReproductionKind.allCases) { kind in
+                        Button { entry = kind } label: { Label(kind.rawValue, systemImage: "plus.circle") }
+                    }
+                }
+                Section("History") {
+                    Picker("Type", selection: $filter) {
+                        Text("All").tag(nil as ReproductionKind?)
+                        ForEach(ReproductionKind.allCases) { kind in Text(kind.rawValue).tag(Optional(kind)) }
+                    }
+                    let records = pig.reproduction.filter { filter == nil || $0.details.kind == filter }.sorted {
+                        if $0.date != $1.date { return $0.date > $1.date }
+                        return $0.id.uuidString < $1.id.uuidString
+                    }
+                    if records.isEmpty { Text("No matching records").foregroundStyle(.secondary) }
+                    ForEach(records) { record in ReproductionRow(record: record) }
+                }
+                Section { Text("Records are observations and historical entries, not reproductive predictions or treatment recommendations.").font(.caption).foregroundStyle(.secondary) }
+            }.navigationTitle(pig.tag + " · Reproduction")
+                .sheet(item: $entry) { kind in NavigationStack { ReproductionForm(pig: pig, kind: kind) } }
+        } else {
+            ContentUnavailableView("Animal unavailable", systemImage: "questionmark.folder")
+        }
+    }
+}
+
+struct ReproductionRow: View {
+    let record: ReproductionRecord
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(record.details.kind.rawValue).font(.headline)
+            Text(record.date, style: .date).font(.caption).foregroundStyle(.secondary)
+            switch record.details {
+            case let .heatDetection(onHeat):
+                LabeledContent("On heat", value: onHeat ? "Yes" : "No")
+            case let .pregnancyCheck(pregnant):
+                LabeledContent("Pregnant (reported)", value: pregnant ? "Yes" : "No")
+            case let .insemination(type, boarID, source, phone):
+                LabeledContent("Insemination type", value: type)
+                if let boarID { LabeledContent("Boar ID", value: boarID) }
+                if let source { LabeledContent("Source", value: source) }
+                if let phone { LabeledContent("Source phone", value: phone) }
+            case let .farrowing(alive, dead, mummified, weight):
+                LabeledContent("Alive", value: alive.formatted())
+                LabeledContent("Dead", value: dead.formatted())
+                LabeledContent("Mummified", value: mummified.formatted())
+                if let weight { LabeledContent("Average weight (kg)", value: weight.formatted()) }
+            case let .weaning(piglets, breed, crossBreed):
+                LabeledContent("Piglets", value: piglets.formatted())
+                LabeledContent("Breed type", value: breed)
+                if let crossBreed { LabeledContent("Cross breed", value: crossBreed) }
+            }
+        }.font(.subheadline).padding(.vertical, 6)
+    }
+}
+
+struct ReproductionForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let pig: Pig
+    let kind: ReproductionKind
+    @State private var date = Date.now
+    @State private var observation: Bool?
+    @State private var type = "", boarID = "", source = "", sourcePhone = ""
+    @State private var alive = "", dead = "0", mummified = "0", weight = ""
+    @State private var piglets = "", breed = "", crossBreed = ""
+    @State private var error: String?
+    var body: some View {
+        Form {
+            Section("Animal") {
+                LabeledContent("Animal ID", value: pig.tag)
+                if kind == .heatDetection || kind == .insemination {
+                    LabeledContent("Animal age", value: age)
+                }
+                DatePicker(kind == .weaning ? "Start date" : "Date", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+            }
+            Section(kind.rawValue) {
+                switch kind {
+                case .heatDetection, .pregnancyCheck:
+                    Picker(kind == .heatDetection ? "On heat" : "Pregnant", selection: $observation) {
+                        Text("Select").tag(nil as Bool?)
+                        Text("Yes").tag(Optional(true))
+                        Text("No").tag(Optional(false))
+                    }
+                case .insemination:
+                    TextField("Insemination type", text: $type)
+                    TextField("Boar ID (optional)", text: $boarID).textInputAutocapitalization(.characters)
+                    TextField("Source (optional)", text: $source)
+                    TextField("Source phone (optional)", text: $sourcePhone).keyboardType(.phonePad)
+                case .farrowing:
+                    TextField("Alive piglets", text: $alive).keyboardType(.numberPad)
+                    TextField("Dead piglets", text: $dead).keyboardType(.numberPad)
+                    TextField("Mummified piglets", text: $mummified).keyboardType(.numberPad)
+                    TextField("Average piglet weight (kg, optional)", text: $weight).keyboardType(.decimalPad)
+                case .weaning:
+                    TextField("Number of piglets", text: $piglets).keyboardType(.numberPad)
+                    TextField("Breed type", text: $breed)
+                    TextField("Cross breed (optional)", text: $crossBreed)
+                }
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+        }.navigationTitle(kind.rawValue).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+            }
+    }
+    private var age: String {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.year, .month, .day]
+        formatter.unitsStyle = .abbreviated
+        formatter.maximumUnitCount = 2
+        return formatter.string(from: pig.birthDate, to: max(pig.birthDate, date)) ?? "—"
+    }
+    private func count(_ value: String) throws -> Int {
+        guard let number = Int(value.trimmingCharacters(in: .whitespacesAndNewlines)) else { throw FarmError.invalidLitter }
+        return number
+    }
+    private func details() throws -> ReproductionDetails {
+        switch kind {
+        case .heatDetection:
+            guard let observation else { throw FarmError.invalidReproduction }
+            return .heatDetection(onHeat: observation)
+        case .pregnancyCheck:
+            guard let observation else { throw FarmError.invalidReproduction }
+            return .pregnancyCheck(pregnant: observation)
+        case .insemination:
+            return .insemination(type: type, boarID: boarID, source: source, sourcePhone: sourcePhone)
+        case .farrowing:
+            let text = weight.trimmingCharacters(in: .whitespacesAndNewlines)
+            let value = Double(text.replacingOccurrences(of: Locale.current.decimalSeparator ?? ".", with: "."))
+            if !text.isEmpty && value == nil { throw FarmError.invalidLitter }
+            return .farrowing(alive: try count(alive), dead: try count(dead), mummified: try count(mummified), averageWeightKg: value)
+        case .weaning:
+            return .weaning(piglets: try count(piglets), breed: breed, crossBreed: crossBreed)
+        }
+    }
+    private func save() {
+        do {
+            try store.recordReproduction(pig.id, ReproductionRecord(date: date, details: try details()))
+            dismiss()
+        } catch { self.error = error.localizedDescription }
     }
 }
