@@ -1,0 +1,216 @@
+import SwiftUI
+import Observation
+
+@main struct PigFarmApp: App {
+    @State private var store = FarmStore()
+    var body: some Scene {
+        WindowGroup { RootView().environment(store).tint(Palette.green) }
+    }
+}
+@MainActor @Observable final class FarmStore {
+    private(set) var herd: Herd
+    private let file: URL
+    var loadWarning: String?
+    init() {
+        file = URL.applicationSupportDirectory.appending(path: "pig-farm-demo.json")
+        if FileManager.default.fileExists(atPath: file.path) {
+            do { herd = try JSONDecoder().decode(Herd.self, from: Data(contentsOf: file)) }
+            catch { herd = .sample; loadWarning = "Saved records could not be read. Changes are disabled to protect the original file." }
+        } else { herd = .sample }
+    }
+    func add(_ pig: Pig) throws { var next = herd; try next.add(pig); try save(next) }
+    func vaccinate(_ id: UUID, _ record: Vaccination) throws { var next = herd; try next.vaccinate(pigID: id, record: record); try save(next) }
+    private func save(_ next: Herd) throws {
+        if let loadWarning { throw NSError(domain: "FarmStore", code: 1, userInfo: [NSLocalizedDescriptionKey: loadWarning]) }
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(next).write(to: file, options: .atomic)
+        herd = next
+    }
+}
+enum Palette {
+    static let green = Color(red: 0.12, green: 0.42, blue: 0.24)
+    static let lime = Color(red: 0.82, green: 0.91, blue: 0.59)
+}
+enum FarmTab: Hashable { case home, records, health }
+struct RootView: View {
+    @State private var tab: FarmTab = .home
+    @State private var showWarning = false
+    @Environment(FarmStore.self) private var store
+    var body: some View {
+        TabView(selection: $tab) {
+            NavigationStack { Dashboard(tab: $tab) }.tabItem { Label("Home", systemImage: "house") }.tag(FarmTab.home)
+            NavigationStack { RecordsView() }.tabItem { Label("Records", systemImage: "list.bullet.rectangle") }.tag(FarmTab.records)
+            NavigationStack { HealthView() }.tabItem { Label("Health", systemImage: "cross.case") }.tag(FarmTab.health)
+        }
+        .onAppear { showWarning = store.loadWarning != nil }
+        .alert("Local storage", isPresented: $showWarning) {
+            Button("OK") { }
+        } message: { Text(store.loadWarning ?? "") }
+    }
+}
+struct Dashboard: View {
+    @Environment(FarmStore.self) private var store
+    @Binding var tab: FarmTab
+    @State private var add = false
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("DEMO FARM", systemImage: "leaf.fill").font(.caption.weight(.semibold)).tracking(2).foregroundStyle(Palette.lime)
+                    Text("Greenfield Farm").font(.largeTitle.bold()).foregroundStyle(.white)
+                    Text("Your herd at a glance").foregroundStyle(.white.opacity(0.85))
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("\(store.herd.pigs.count)").font(.system(size: 54, weight: .bold, design: .rounded))
+                        Text("registered pigs").font(.subheadline)
+                    }.foregroundStyle(.white)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(24).background(Palette.green, in: RoundedRectangle(cornerRadius: 24))
+                HStack(spacing: 12) {
+                    Metric(title: "With vaccine record", value: store.herd.vaccinatedCount, icon: "checkmark.shield")
+                    Metric(title: "No record", value: store.herd.pigs.count - store.herd.vaccinatedCount, icon: "clock")
+                }
+                Text("Quick actions").font(.title2.bold())
+                Button { add = true } label: { ActionRow(title: "Register an animal", subtitle: "Add a pig to your herd", icon: "plus.circle.fill") }.buttonStyle(.plain)
+                Button { tab = .records } label: { ActionRow(title: "Animal records", subtitle: "Browse and manage your herd", icon: "list.bullet.rectangle") }.buttonStyle(.plain)
+                Button { tab = .health } label: { ActionRow(title: "Vaccination records", subtitle: "View recorded health activity", icon: "syringe") }.buttonStyle(.plain)
+                Text("Independent iOS prototype · Fictional data").font(.caption).foregroundStyle(.secondary)
+            }.padding(20)
+        }.background(Color(uiColor: .systemGroupedBackground)).navigationTitle("Farm overview")
+            .sheet(isPresented: $add) { NavigationStack { RegistrationView() } }
+    }
+}
+struct Metric: View {
+    let title: String; let value: Int; let icon: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Image(systemName: icon).foregroundStyle(Palette.green).font(.title2)
+            Text("\(value)").font(.title.bold())
+            Text(title).font(.caption).foregroundStyle(.secondary)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(16).background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+struct ActionRow: View {
+    let title: String; let subtitle: String; let icon: String
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).font(.title2).foregroundStyle(Palette.green).frame(width: 42, height: 42).background(Palette.lime.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 4) { Text(title).font(.headline); Text(subtitle).font(.caption).foregroundStyle(.secondary) }
+            Spacer(); Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        }.padding(14).background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+struct RecordsView: View {
+    @Environment(FarmStore.self) private var store
+    @State private var query = ""
+    @State private var add = false
+    var filtered: [Pig] { store.herd.pigs.filter { query.isEmpty || $0.tag.localizedCaseInsensitiveContains(query) || $0.breed.localizedCaseInsensitiveContains(query) } }
+    var body: some View {
+        List {
+            if filtered.isEmpty { ContentUnavailableView.search(text: query) }
+            ForEach(filtered) { pig in
+                NavigationLink { PigDetail(id: pig.id) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "tag.fill").foregroundStyle(Palette.green).frame(width: 42, height: 42).background(Palette.lime.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+                        VStack(alignment: .leading, spacing: 5) { Text(pig.tag).font(.headline); Text("\(pig.breed) · \(pig.sex.rawValue)").font(.subheadline).foregroundStyle(.secondary) }
+                        Spacer(); Text("\(pig.weight.formatted()) kg").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    }.padding(.vertical, 6)
+                }
+            }
+        }.navigationTitle("Animal records").searchable(text: $query, prompt: "Search tag or breed")
+            .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Register animal", systemImage: "plus") } } }
+            .sheet(isPresented: $add) { NavigationStack { RegistrationView() } }
+    }
+}
+struct PigDetail: View {
+    @Environment(FarmStore.self) private var store
+    let id: UUID
+    @State private var add = false
+    var body: some View {
+        if let pig = store.herd.pigs.first(where: { $0.id == id }) {
+            List {
+                Section("Basic information") {
+                    LabeledContent("Breed", value: pig.breed)
+                    LabeledContent("Sex", value: pig.sex.rawValue)
+                    LabeledContent("Birth date", value: pig.birthDate.formatted(date: .abbreviated, time: .omitted))
+                    LabeledContent("Weight", value: "\(pig.weight.formatted()) kg")
+                }
+                Section("Vaccination history") {
+                    if pig.vaccinations.isEmpty { Text("No vaccinations recorded").foregroundStyle(.secondary) }
+                    ForEach(pig.vaccinations.sorted { $0.date > $1.date }) { VaccinationRow(record: $0) }
+                    Button { add = true } label: { Label("Record vaccination", systemImage: "plus.circle") }
+                }
+            }.navigationTitle(pig.tag).sheet(isPresented: $add) { NavigationStack { VaccinationForm(pig: pig) } }
+        } else { ContentUnavailableView("Animal not found", systemImage: "questionmark.folder") }
+    }
+}
+struct RegistrationView: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var tag = "", breed = "", weight = ""
+    @State private var sex: Sex = .female
+    @State private var birth = Date.now
+    @State private var error: String?
+    var body: some View {
+        Form {
+            Section("Basic information") {
+                TextField("Animal tag / ID", text: $tag).textInputAutocapitalization(.characters)
+                TextField("Breed", text: $breed)
+                Picker("Sex", selection: $sex) { ForEach(Sex.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                DatePicker("Birth date", selection: $birth, in: ...Date.now, displayedComponents: .date)
+                TextField("Weight (kg)", text: $weight).keyboardType(.decimalPad)
+            }
+            if let error { Section { Text(error).foregroundStyle(.red) } }
+        }.navigationTitle("Register animal").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) } }
+    }
+    private func save() {
+        do {
+            guard let kg = Double(weight) ?? NumberFormatter().number(from: weight)?.doubleValue else { throw FarmError.invalidFields }
+            try store.add(Pig(tag: tag, breed: breed, sex: sex, birthDate: birth, weight: kg)); dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+struct VaccinationForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let pig: Pig
+    @State private var name = "", notes = ""
+    @State private var date = Date.now
+    @State private var error: String?
+    var body: some View {
+        Form {
+            Section("Animal") { LabeledContent("Tag", value: pig.tag) }
+            Section("Vaccination details") {
+                TextField("Vaccine name", text: $name)
+                DatePicker("Date administered", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+                TextField("Notes (optional)", text: $notes, axis: .vertical).lineLimit(3...5)
+            }
+            if let error { Section { Text(error).foregroundStyle(.red) } }
+        }.navigationTitle("Record vaccination").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { do { try store.vaccinate(pig.id, Vaccination(name: name, date: date, notes: notes)); dismiss() } catch { self.error = error.localizedDescription } }.fontWeight(.semibold) } }
+    }
+}
+struct VaccinationRow: View {
+    let record: Vaccination
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(record.name).font(.headline)
+            Text(record.date, style: .date).font(.subheadline).foregroundStyle(.secondary)
+            if !record.notes.isEmpty { Text(record.notes).font(.caption).foregroundStyle(.secondary) }
+        }.padding(.vertical, 4)
+    }
+}
+struct HealthView: View {
+    @Environment(FarmStore.self) private var store
+    var body: some View {
+        List {
+            Section("Vaccination records") {
+                ForEach(store.herd.pigs) { pig in
+                    NavigationLink { PigDetail(id: pig.id) } label: {
+                        HStack { VStack(alignment: .leading, spacing: 5) { Text(pig.tag).font(.headline); Text(pig.breed).font(.caption).foregroundStyle(.secondary) }; Spacer(); Text("\(pig.vaccinations.count) recorded").font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                }
+            }
+            Section { Text("Records show entered vaccinations only; they do not establish an animal's health or vaccination status.").font(.caption).foregroundStyle(.secondary) }
+        }.navigationTitle("Animal health")
+    }
+}
