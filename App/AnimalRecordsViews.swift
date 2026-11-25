@@ -218,8 +218,13 @@ struct RegistrationView: View {
     @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var tag = "", breed = "", weight = ""
-    @State private var source = "", sireTag = "", damTag = "", healthNotes = ""
+    @State private var tag = ""
+    @State private var breed = ""
+    @State private var weight = ""
+    @State private var source = ""
+    @State private var sireTag = ""
+    @State private var damTag = ""
+    @State private var healthNotes = ""
     @State private var farmID = Farm.demo.id
     @State private var roomID: UUID?
     @State private var sex: Sex = .female
