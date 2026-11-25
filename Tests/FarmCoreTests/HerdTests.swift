@@ -56,3 +56,48 @@ extension HerdTests {
         XCTAssertEqual(herd.records().first?.tag, "PG-000")
     }
 }
+
+extension HerdTests {
+    func testVaccinationDetailsRoundTrip() throws {
+        var herd = Herd.sample
+        let id = herd.pigs[1].id
+        let record = Vaccination(name: "Example", date: .now, notes: "Demo", expiryDate: .now, quantityML: 2.5, withdrawalDays: 0, reason: " Routine ", vetName: " Vet ", vetPhone: " +255 000 ", costTZS: 1500)
+        try herd.vaccinate(pigID: id, record: record)
+        let saved = try XCTUnwrap(herd.pigs[1].vaccinations.first)
+        XCTAssertEqual(saved.reason, "Routine")
+        XCTAssertEqual(saved.vetName, "Vet")
+        XCTAssertEqual(saved.vetPhone, "+255 000")
+        XCTAssertEqual(saved.quantityML, 2.5)
+        XCTAssertEqual(saved.withdrawalDays, 0)
+        XCTAssertEqual(saved.costTZS, 1500)
+        XCTAssertEqual(saved.expiryDate, record.expiryDate)
+        XCTAssertEqual(try JSONDecoder().decode(Herd.self, from: JSONEncoder().encode(herd)), herd)
+    }
+    func testLegacyVaccinationDecoding() throws {
+        let json = #"{"id":"00000000-0000-0000-0000-000000000001","name":"Example","date":0,"notes":"Demo"}"#
+        let record = try JSONDecoder().decode(Vaccination.self, from: Data(json.utf8))
+        XCTAssertEqual(record.name, "Example")
+        XCTAssertNil(record.expiryDate)
+        XCTAssertNil(record.quantityML)
+        XCTAssertNil(record.withdrawalDays)
+        XCTAssertNil(record.costTZS)
+        XCTAssertNil(record.reason)
+        XCTAssertNil(record.vetName)
+        XCTAssertNil(record.vetPhone)
+    }
+    func testInvalidVaccinationNumbersDoNotMutateHerd() {
+        var herd = Herd.sample
+        let original = herd
+        let id = herd.pigs[1].id
+        var record = Vaccination(name: "Example", date: .now, notes: "")
+        record.quantityML = .infinity
+        XCTAssertThrowsError(try herd.vaccinate(pigID: id, record: record)) { XCTAssertEqual($0 as? FarmError, .invalidQuantity) }
+        record.quantityML = nil
+        record.withdrawalDays = -1
+        XCTAssertThrowsError(try herd.vaccinate(pigID: id, record: record)) { XCTAssertEqual($0 as? FarmError, .invalidWithdrawal) }
+        record.withdrawalDays = nil
+        record.costTZS = -1
+        XCTAssertThrowsError(try herd.vaccinate(pigID: id, record: record)) { XCTAssertEqual($0 as? FarmError, .invalidCost) }
+        XCTAssertEqual(herd, original)
+    }
+}
