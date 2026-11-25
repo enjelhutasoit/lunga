@@ -248,7 +248,7 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
     }
 }
 enum FarmError: LocalizedError, Equatable {
-    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate, invalidDisposition, inactiveAnimal, invalidFarmCost, duplicateCost, invalidReportPeriod
+    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate, invalidDisposition, inactiveAnimal, invalidFarmCost, duplicateCost, invalidReportPeriod, invalidListing, duplicateListing, missingListing, invalidOrder, insufficientStock
     var errorDescription: String? {
         switch self {
         case .invalidFields: "Enter a tag, breed and valid positive weight."
@@ -282,6 +282,11 @@ enum FarmError: LocalizedError, Equatable {
         case .invalidFarmCost: "Enter a description and a positive amount in whole Tanzanian shillings."
         case .duplicateCost: "This cost has already been recorded."
         case .invalidReportPeriod: "Choose a start date on or before the end date."
+        case .invalidListing: "Choose an active animal and enter a positive price and description."
+        case .duplicateListing: "This animal already has a listing."
+        case .missingListing: "The listing no longer exists."
+        case .invalidOrder: "Choose products and valid quantities."
+        case .insufficientStock: "A product no longer has enough simulated stock."
         }
     }
 }
@@ -326,10 +331,102 @@ struct FarmFinancialReport: Equatable, Sendable {
     var recordedBalance: Decimal { sales - totalCosts }
 }
 
+struct AnimalListing: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var pigID: UUID
+    var priceTZS: Int64
+    var description: String
+    var date: Date = .now
+}
+
+struct MarketProduct: Identifiable, Equatable, Sendable {
+    let id: String
+    let name: String
+    let category: String
+    let priceTZS: Int64
+    let stock: Int
+    let symbol: String
+
+    static let catalog = [
+        MarketProduct(id: "feed", name: "Sample pig feed", category: "Feed", priceTZS: 30_000, stock: 20, symbol: "shippingbox"),
+        MarketProduct(id: "feeder", name: "Sample feed trough", category: "Equipment", priceTZS: 45_000, stock: 8, symbol: "tray"),
+        MarketProduct(id: "waterer", name: "Sample water container", category: "Equipment", priceTZS: 25_000, stock: 12, symbol: "drop"),
+        MarketProduct(id: "bedding", name: "Sample bedding", category: "Supplies", priceTZS: 15_000, stock: 16, symbol: "leaf")
+    ]
+}
+
+struct MarketOrderLine: Codable, Equatable, Sendable, Identifiable {
+    let productID: String
+    let name: String
+    let quantity: Int
+    let unitPriceTZS: Int64
+    var id: String { productID }
+    var total: Decimal { Decimal(quantity) * Decimal(unitPriceTZS) }
+}
+
+struct MarketOrder: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    let date: Date
+    let lines: [MarketOrderLine]
+    var total: Decimal { lines.reduce(Decimal.zero) { $0 + $1.total } }
+}
+
 struct Herd: Codable, Equatable, Sendable {
     private(set) var pigs: [Pig]
     private var farmRecords: [Farm]? = nil
     private var costRecords: [FarmCost]? = nil
+    private var listingRecords: [AnimalListing]? = nil
+    private var marketOrderRecords: [MarketOrder]? = nil
+    var listings: [AnimalListing] { listingRecords ?? [] }
+    var marketOrders: [MarketOrder] { marketOrderRecords ?? [] }
+    var availableListings: [AnimalListing] {
+        listings.filter { listing in pigs.contains { $0.id == listing.pigID && $0.status == .active } }
+            .sorted { $0.date > $1.date }
+    }
+
+    mutating func addListing(_ listing: AnimalListing, now: Date = .now) throws {
+        guard let pig = pigs.first(where: { $0.id == listing.pigID }) else { throw FarmError.missingPig }
+        guard pig.status == .active else { throw FarmError.inactiveAnimal }
+        guard listing.date <= now else { throw FarmError.futureDate }
+        let description = listing.description.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard listing.priceTZS > 0, !description.isEmpty else { throw FarmError.invalidListing }
+        guard !listings.contains(where: { $0.pigID == listing.pigID || $0.id == listing.id }) else { throw FarmError.duplicateListing }
+        var value = listing
+        value.description = description
+        listingRecords = listings + [value]
+    }
+
+    mutating func removeListing(id: UUID) throws {
+        guard listings.contains(where: { $0.id == id }) else { throw FarmError.missingListing }
+        listingRecords = listings.filter { $0.id != id }
+    }
+
+    func availableStock(for product: MarketProduct) -> Int {
+        // Orders are simulated and stock is derived from persisted order snapshots.
+        var remaining = product.stock
+        for order in marketOrders {
+            for line in order.lines where line.productID == product.id {
+                remaining = max(0, remaining - min(remaining, max(0, line.quantity)))
+            }
+        }
+        return remaining
+    }
+
+    func orderPreview(quantities: [String: Int]) throws -> [MarketOrderLine] {
+        guard !quantities.isEmpty else { throw FarmError.invalidOrder }
+        var lines: [MarketOrderLine] = []
+        for (id, quantity) in quantities {
+            guard quantity > 0, let product = MarketProduct.catalog.first(where: { $0.id == id }) else { throw FarmError.invalidOrder }
+            guard quantity <= availableStock(for: product) else { throw FarmError.insufficientStock }
+            lines.append(MarketOrderLine(productID: id, name: product.name, quantity: quantity, unitPriceTZS: product.priceTZS))
+        }
+        return lines.sorted { $0.productID < $1.productID }
+    }
+
+    mutating func placeDemoOrder(quantities: [String: Int], now: Date = .now) throws {
+        let lines = try orderPreview(quantities: quantities)
+        marketOrderRecords = marketOrders + [MarketOrder(date: now, lines: lines)]
+    }
     var costs: [FarmCost] { costRecords ?? [] }
 
     mutating func recordCost(_ cost: FarmCost, now: Date = .now) throws {
