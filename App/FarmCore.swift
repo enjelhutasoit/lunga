@@ -137,6 +137,21 @@ struct FarmStatistics: Equatable, Sendable {
     let healthChecks: Int
     let reproductionRecords: Int
 }
+struct WeightRecord: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var date: Date
+    var kilograms: Double
+    var notes: String? = nil
+}
+
+struct AnimalProfileUpdate: Equatable, Sendable {
+    var breed: String
+    var source: String?
+    var sireTag: String?
+    var damTag: String?
+    var healthNotes: String?
+}
+
 struct Pig: Identifiable, Codable, Equatable, Sendable {
     var id = UUID()
     var tag: String
@@ -163,9 +178,11 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
     var movementRecords: [AnimalMovement]? = nil
     var movements: [AnimalMovement] { movementRecords ?? [] }
     var assignedFarmID: UUID { farmID ?? Farm.demo.id }
+    var weightRecords: [WeightRecord]? = nil
+    var weights: [WeightRecord] { weightRecords ?? [] }
 }
 enum FarmError: LocalizedError, Equatable {
-    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement
+    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate
     var errorDescription: String? {
         switch self {
         case .invalidFields: "Enter a tag, breed and valid positive weight."
@@ -191,6 +208,9 @@ enum FarmError: LocalizedError, Equatable {
         case .duplicateRoom: "A room with that name already exists on this farm."
         case .missingRoom: "The room does not belong to the selected farm."
         case .invalidMovement: "Choose a different destination and a date on or after the latest movement."
+        case .invalidProfile: "Enter a breed and use different tags for the animal and its parents."
+        case .invalidWeight: "Enter a positive finite weight and a date on or after birth."
+        case .duplicateWeightDate: "A weight has already been recorded for this day."
         }
     }
 }
@@ -272,10 +292,10 @@ struct Herd: Codable, Equatable, Sendable {
         pigs[index].movementRecords = pig.movements + [movement]
     }
     var vaccinatedCount: Int { pigs.filter { !$0.vaccinations.isEmpty }.count }
-    func records(matching query: String = "", filter: RecordFilter = .all) -> [Pig] {
+    func records(matching query: String = "", filter: RecordFilter = .all, farmID: UUID? = nil) -> [Pig] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return pigs.filter { pig in
-            (term.isEmpty || [pig.tag, pig.breed, pig.source ?? ""].contains { $0.localizedCaseInsensitiveContains(term) }) && filter.includes(pig)
+            (term.isEmpty || [pig.tag, pig.breed, pig.source ?? ""].contains { $0.localizedCaseInsensitiveContains(term) }) && filter.includes(pig) && (farmID == nil || pig.assignedFarmID == farmID)
         }.sorted { $0.tag.localizedStandardCompare($1.tag) == .orderedAscending }
     }
     mutating func add(_ pig: Pig, now: Date = .now) throws {
@@ -296,6 +316,42 @@ struct Herd: Codable, Equatable, Sendable {
         try validateDestination(farmID: value.assignedFarmID, roomID: value.roomID)
         pigs.append(value)
     }
+    mutating func updateAnimalProfile(pigID: UUID, update: AnimalProfileUpdate) throws {
+        guard let index = pigs.firstIndex(where: { $0.id == pigID }) else { throw FarmError.missingPig }
+        func clean(_ text: String?) -> String? {
+            guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+            return value
+        }
+        let pig = pigs[index]
+        guard let breed = clean(update.breed) else { throw FarmError.invalidProfile }
+        let sire = clean(update.sireTag), dam = clean(update.damTag)
+        if let sire, sire.caseInsensitiveCompare(pig.tag) == .orderedSame { throw FarmError.invalidProfile }
+        if let dam, dam.caseInsensitiveCompare(pig.tag) == .orderedSame { throw FarmError.invalidProfile }
+        if let sire, let dam, sire.caseInsensitiveCompare(dam) == .orderedSame { throw FarmError.invalidProfile }
+        pigs[index].breed = breed
+        pigs[index].source = clean(update.source)
+        pigs[index].sireTag = sire
+        pigs[index].damTag = dam
+        pigs[index].healthNotes = clean(update.healthNotes)
+    }
+
+    mutating func recordWeight(pigID: UUID, record: WeightRecord, now: Date = .now, calendar: Calendar = .current) throws {
+        guard let index = pigs.firstIndex(where: { $0.id == pigID }) else { throw FarmError.missingPig }
+        guard record.date <= now else { throw FarmError.futureDate }
+        let day = calendar.startOfDay(for: record.date)
+        guard record.kilograms.isFinite, record.kilograms > 0,
+              day >= calendar.startOfDay(for: pigs[index].birthDate) else { throw FarmError.invalidWeight }
+        guard !pigs[index].weights.contains(where: { calendar.isDate($0.date, inSameDayAs: day) || $0.id == record.id }) else { throw FarmError.duplicateWeightDate }
+        var value = record
+        value.date = day
+        let notes = value.notes?.trimmingCharacters(in: .whitespacesAndNewlines)
+        value.notes = notes == "" ? nil : notes
+        let history = (pigs[index].weights + [value]).sorted { $0.date < $1.date }
+        pigs[index].weightRecords = history
+        // Legacy registration weight is retained until the first dated measurement.
+        if let latest = history.last { pigs[index].weight = latest.kilograms }
+    }
+
     mutating func vaccinate(pigID: UUID, record: Vaccination, now: Date = .now) throws {
         guard let index = pigs.firstIndex(where: { $0.id == pigID }) else { throw FarmError.missingPig }
         var value = record
