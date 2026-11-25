@@ -16,6 +16,14 @@ VECTOR = {
     'ReferenceFarmOperations': 'res/drawable/farm_operations.xml',
     'ReferenceFarmRecords': 'res/drawable/farm_records.xml',
     'ReferenceFarmFinance': 'res/drawable/farm_finance.xml',
+    'ReferenceHomeIcon': 'res/drawable-anydpi-v24/home_icon.xml',
+    'ReferenceRecordsIcon': 'res/drawable-anydpi-v24/record_icon.xml',
+    'ReferenceBellIcon': 'res/drawable-anydpi-v24/notification_icon.xml',
+    'ReferenceProfileIcon': 'res/drawable-anydpi-v24/profile_icon.xml',
+    'ReferenceWalletIcon': 'res/drawable-anydpi-v24/walleticon.xml',
+    'ReferenceFilterIcon': 'res/drawable/filter_icon.xml',
+    'ReferencePigIcon': 'res/drawable/pigicon.xml',
+    'ReferenceHeatIcon': 'res/drawable/heatcheckicon.xml',
 }
 
 
@@ -50,7 +58,7 @@ def string_pool(b, o):
     return result
 
 
-def vector_svg(b):
+def vector_svg(b, template=False):
     """Convert the supplied flat Android VectorDrawable paths to SVG."""
     strings = string_pool(b, 8)
     svg = None
@@ -80,10 +88,13 @@ def vector_svg(b):
                 w, h = attrs['viewportWidth'], attrs['viewportHeight']
                 svg = ET.Element('svg', xmlns='http://www.w3.org/2000/svg', width=str(w), height=str(h), viewBox=f'0 0 {w} {h}')
             elif name == 'path' and svg is not None:
-                if set(attrs) - {'pathData', 'fillColor', 'fillAlpha', 'strokeAlpha'}:
+                if set(attrs) - {'pathData', 'fillColor', 'fillAlpha', 'strokeAlpha', 'fillType'}:
                     raise ValueError('Unsupported vector path attributes')
-                color, alpha = attrs['fillColor']
-                ET.SubElement(svg, 'path', d=attrs['pathData'], fill=f'#{color:06x}', **{'fill-opacity': str(alpha * attrs.get('fillAlpha', 1))})
+                color, alpha = (0, 1) if template else attrs['fillColor']
+                ET.SubElement(svg, 'path', d=attrs['pathData'], fill=f'#{color:06x}', **{
+                    'fill-opacity': str(alpha * attrs.get('fillAlpha', 1)),
+                    'fill-rule': 'evenodd' if attrs.get('fillType') == 1 else 'nonzero',
+                })
             else:
                 raise ValueError(f'Unsupported vector element: {name}')
         p += size
@@ -101,7 +112,7 @@ def main():
         data = outer.read('com.breens.phemagri.apk') if args.archive.suffix.lower() == '.xapk' else args.archive.read_bytes()
     with zipfile.ZipFile(io.BytesIO(data)) as apk:
         assets = [(name, 'png', apk.read(path)) for name, path in PNG.items()]
-        assets += [(name, 'svg', vector_svg(apk.read(path))) for name, path in VECTOR.items()]
+        assets += [(name, 'svg', vector_svg(apk.read(path), template=name.endswith('Icon'))) for name, path in VECTOR.items()]
     args.output.mkdir(parents=True, exist_ok=True)
     info = {'author': 'xcode', 'version': 1}
     (args.output / 'Contents.json').write_text(json.dumps({'info': info}, indent=2) + '\n')
@@ -113,6 +124,8 @@ def main():
         manifest = {'images': [{'filename': filename, 'idiom': 'universal'}], 'info': info}
         if ext == 'svg':
             manifest['properties'] = {'preserves-vector-representation': True}
+            if name.endswith('Icon'):
+                manifest['properties']['template-rendering-intent'] = 'template'
         (folder / 'Contents.json').write_text(json.dumps(manifest, indent=2) + '\n')
         print(f'Imported {name} ({ext}, {len(content)} bytes)')
 

@@ -45,7 +45,7 @@ struct FarmCostsView: View {
                     }.font(.subheadline).padding(.vertical, 4)
                 }
             }
-        }.navigationTitle(language.text("Farm costs", "Gharama za shamba"))
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Farm costs", "Gharama za shamba")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .sheet(item: $kind) { item in NavigationStack { FarmCostForm(farmID: farmID, kind: item) } }
     }
 }
@@ -74,7 +74,7 @@ struct FarmCostForm: View {
             }
             if let error { Text(error).foregroundStyle(.red) }
             Section { Text("Record a purchase once. Use other expense only for separate costs; do not enter the same cost in both categories. No payment is processed.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle("Record " + kind.rawValue.lowercased()).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle("Record " + kind.rawValue.lowercased()).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
@@ -133,7 +133,7 @@ struct FarmFinanceView: View {
             }
             Section { Text("Recorded balance is sales minus purchases and other expenses, not accounting profit. Only explicitly entered costs are included; veterinary costs entered on health records are not automatically imported.").font(.caption).foregroundStyle(.secondary) }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(language.text("Financial summary", "Muhtasari wa fedha"))
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Financial summary", "Muhtasari wa fedha")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .fileExporter(isPresented: $exporting, document: document, contentType: .pdf, defaultFilename: "PigFarm-financial-report") { result in
                 if case let .failure(failure) = result { error = failure.localizedDescription }
             }

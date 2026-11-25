@@ -41,7 +41,7 @@ struct LivestockProceduresView: View {
                     }
                 }
                 Section { Text("Historical entries only. No procedure instructions, dosage guidance or feeding recommendations.").font(.caption).foregroundStyle(.secondary) }
-            }.navigationTitle(language.text("Livestock records", "Rekodi za mifugo"))
+            }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Livestock records", "Rekodi za mifugo")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
                 .sheet(item: $entry) { kind in NavigationStack { LivestockProcedureForm(pig: pig, kind: kind) } }
         } else { ContentUnavailableView(language.text("Animal not found", "Mnyama hajapatikana"), systemImage: "tag") }
     }
@@ -69,7 +69,7 @@ struct LivestockProcedureForm: View {
             }
             Section { Text("Enter what has already occurred. This screen does not recommend treatments or procedures.").font(.caption).foregroundStyle(.secondary) }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle(kind.rawValue).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(kind.rawValue).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }

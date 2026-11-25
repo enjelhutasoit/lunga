@@ -56,6 +56,15 @@ enum Palette {
     }
 }
 
+enum ReferenceIcons {
+    static func image(_ name: String, fallback: String) -> Image {
+        if let image = UIImage(named: name) {
+            return Image(uiImage: image.withRenderingMode(.alwaysTemplate))
+        }
+        return Image(systemName: fallback)
+    }
+}
+
 struct ReferenceArtwork: View {
     let name: String
     let fallback: String
@@ -127,13 +136,13 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack { Dashboard(tab: $tab) }
-                .tabItem { Label(language.text("Home", "Mwanzo"), systemImage: "house") }.tag(FarmTab.home)
+                .tabItem { Label { Text(language.text("Home", "Mwanzo")) } icon: { ReferenceIcons.image("ReferenceHomeIcon", fallback: "house") } }.tag(FarmTab.home)
             NavigationStack { FarmActivityTimelineView() }
-                .tabItem { Label(language.text("Records", "Rekodi"), systemImage: "chart.bar.xaxis") }.tag(FarmTab.records)
+                .tabItem { Label { Text(language.text("Records", "Rekodi")) } icon: { ReferenceIcons.image("ReferenceRecordsIcon", fallback: "chart.bar.xaxis") } }.tag(FarmTab.records)
             NavigationStack { FarmRemindersView(farmID: nil) }
-                .tabItem { Label(language.text("Reminders", "Vikumbusho"), systemImage: "bell") }.tag(FarmTab.reminders)
+                .tabItem { Label { Text(language.text("Reminders", "Vikumbusho")) } icon: { ReferenceIcons.image("ReferenceBellIcon", fallback: "bell") } }.tag(FarmTab.reminders)
             NavigationStack { DemoSettingsView() }
-                .tabItem { Label(language.text("Profile", "Wasifu"), systemImage: "person.crop.circle") }.tag(FarmTab.profile)
+                .tabItem { Label { Text(language.text("Profile", "Wasifu")) } icon: { ReferenceIcons.image("ReferenceProfileIcon", fallback: "person.crop.circle") } }.tag(FarmTab.profile)
         }
         .onAppear { showWarning = store.loadWarning != nil }
         .alert("Local storage", isPresented: $showWarning) {
@@ -147,6 +156,8 @@ struct Dashboard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(FarmStore.self) private var store
     @Binding var tab: FarmTab
+    private enum Route: Hashable { case farms, animals, market }
+    @State private var route: Route?
     @State private var add = false
 
     private var farmName: String {
@@ -162,9 +173,9 @@ struct Dashboard: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .center) {
                         Menu {
-                            NavigationLink { FarmListView() } label: { Text(language.text("Farms", "Mashamba")) }
-                            NavigationLink { RecordsView() } label: { Text(language.text("Animal records", "Rekodi za wanyama")) }
-                            NavigationLink { MarketplaceView() } label: { Text(language.text("Marketplace", "Soko")) }
+                            Button(language.text("Farms", "Mashamba")) { route = .farms }
+                            Button(language.text("Animal records", "Rekodi za wanyama")) { route = .animals }
+                            Button(language.text("Marketplace", "Soko")) { route = .market }
                             Button(language.text("Profile", "Wasifu")) { tab = .profile }
                         } label: {
                             Image(systemName: "line.3.horizontal").font(.title2.weight(.semibold))
@@ -205,10 +216,10 @@ struct Dashboard: View {
                         .font(.title3.bold()).foregroundStyle(.secondary)
                     LazyVGrid(columns: columns, spacing: 10) {
                         NavigationLink { RecordsView() } label: {
-                            ActivityTile(title: language.text("My Animals", "Wanyama wangu"), icon: "tag.fill")
+                            ActivityTile(title: language.text("My Animals", "Wanyama wangu"), icon: "tag.fill", referenceIcon: "ReferencePigIcon")
                         }
                         NavigationLink { ReproductionQuickEntry(kind: .heatDetection) } label: {
-                            ActivityTile(title: language.text("Heat Detection", "Utambuzi wa joto"), icon: "thermometer.medium")
+                            ActivityTile(title: language.text("Heat Detection", "Utambuzi wa joto"), icon: "thermometer.medium", referenceIcon: "ReferenceHeatIcon")
                         }
                         NavigationLink { ReproductionQuickEntry(kind: .insemination) } label: {
                             ActivityTile(title: language.text("Servicing", "Upandishaji"), icon: "heart")
@@ -249,6 +260,13 @@ struct Dashboard: View {
             }
         }.background(Palette.background)
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(item: $route) { destination in
+                switch destination {
+                case .farms: FarmListView()
+                case .animals: RecordsView()
+                case .market: MarketplaceView()
+                }
+            }
             .sheet(isPresented: $add) { NavigationStack { RegistrationView() } }
     }
 }
@@ -256,12 +274,17 @@ struct Dashboard: View {
 struct ActivityTile: View {
     let title: String
     let icon: String
+    var referenceIcon: String? = nil
     var body: some View {
         VStack(spacing: 10) {
             Text(title).font(.headline).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            // The screenshot uses a pig icon, not a user-supplied animal photograph.
-            Image(systemName: icon).font(.title2).accessibilityHidden(true)
+            if let referenceIcon {
+                ReferenceIcons.image(referenceIcon, fallback: icon)
+                    .resizable().scaledToFit().frame(width: 28, height: 28).accessibilityHidden(true)
+            } else {
+                Image(systemName: icon).font(.title2).accessibilityHidden(true)
+            }
         }.foregroundStyle(.white)
             .padding(14).frame(maxWidth: .infinity, minHeight: 150)
             .background(LinearGradient(colors: [Palette.action, Palette.ink], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 20))

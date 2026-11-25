@@ -103,6 +103,20 @@ Version 0.9.0 separates the former two large Swift files into domain model group
 
 Adaptive green foreground colors, a fixed dark dashboard hero, improved icon backgrounds, grouped accessibility labels and selected Dynamic Type refinements are implemented. Common English/Kiswahili controls and headings have expanded coverage. These changes require iOS simulator/device and fluent-speaker review; no accessibility certification or full localization is claimed.
 
+## Reference UI and original artwork (v1.1.0)
+
+The six supplied Android screenshots informed the new dashboard, onboarding, recent activity list, animal profile, marketplace sell/buy and checkout layouts. The design uses the measured screenshot palette, rounded cards, green gradient tiles, yellow actions and four native tabs (Home, Records, Reminders and Profile). Farm management, health and marketplace remain reachable from Home. Other forms keep native SwiftUI controls and receive the shared visual theme.
+
+Original image files are intentionally not checked in. If you have permission to reuse the APK artwork, run the following command **once before building** (Python 3, standard library only):
+
+```sh
+python3 scripts/import_reference_assets.py /path/to/Lunga.xapk
+```
+
+The script extracts two exact PNGs (pig banner and thumbnail), converts the three onboarding VectorDrawable illustrations to SVG, and converts eight original icon paths to template SVGs for native tinting. It writes 13 image sets into the existing Xcode asset catalog, ignored by Git. No original app code, credentials, provider logos or APK is bundled. Without imported assets, SF Symbols are displayed instead. Exact Nunito font binaries were not found in the supplied APK; native iOS typography is retained. Use only artwork you are authorized to reuse. No pixel-perfect equivalence is claimed until the app is rendered and compared on iOS.
+
+The timeline derives events from recorded dates, not an invented registration date. Seller listing filters use local states rather than simulated approval statuses. Checkout remains explicitly simulated; tax, shipping and actual payment are not introduced. The request-investment link is not reproduced because the prototype does not implement that service. Existing domain logic and saved JSON schema remain unchanged.
+
 ## Not implemented
 
 Real authentication, account isolation, full Swahili localization, backend synchronization, live marketplace, full accounting and reconciliation, payment processing, automatic email delivery, Android QR interoperability, QR image export, server push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
@@ -122,4 +136,4 @@ Real authentication, account isolation, full Swahili localization, backend synch
 - [ ] Capture actual simulator screenshots and a short demo video.
 - [ ] Confirm permission and remove any private data before sharing the repository.
 
-Version 1.0.0 is the feature-complete prototype release candidate. The version number does not imply verified production readiness. Publish the release tag only after the release checklist passes. See [CHANGELOG.md](CHANGELOG.md) and [Release verification](docs/RELEASE_VERIFICATION.md).
+Version 1.1.0 is the visual-parity prototype release candidate. The version number does not imply verified production readiness. Publish the release tag only after the release checklist passes. See [CHANGELOG.md](CHANGELOG.md) and [Release verification](docs/RELEASE_VERIFICATION.md).

@@ -35,7 +35,7 @@ struct AnimalQRView: View {
                 Text("The code contains only a local record identifier. It works when the corresponding record exists on the receiving device; Android QR compatibility is not established.")
                     .font(.caption).foregroundStyle(.secondary)
             }.padding(24)
-        }.navigationTitle(language.text("Animal QR code", "Msimbo wa QR wa mnyama"))
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Animal QR code", "Msimbo wa QR wa mnyama")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -62,7 +62,7 @@ struct AnimalLookupView: View {
                     } else { Text("No matching local animal. Check the QR identifier.").foregroundStyle(.secondary) }
                 }
             }
-        }.navigationTitle(language.text("Animal lookup", "Tafuta mnyama")).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Palette.background).navigationTitle(language.text("Animal lookup", "Tafuta mnyama")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Done", "Maliza")) { dismiss() } } }
             .sheet(isPresented: $camera) {
                 NavigationStack {
@@ -74,7 +74,7 @@ struct AnimalLookupView: View {
                         cameraError = message
                         camera = false
                     }
-                    .navigationTitle(language.text("Scan QR", "Changanua QR")).navigationBarTitleDisplayMode(.inline)
+                    .navigationTitle(language.text("Scan QR", "Changanua QR")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { camera = false } } }
                 }
             }
