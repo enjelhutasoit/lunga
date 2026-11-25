@@ -32,3 +32,7 @@ The native dashboard includes a farm header, herd overview, farm activities and 
 ## Vaccination records
 
 The single-animal vaccination form includes the fields recovered from `fragment_record_vaccination.xml` and `item_vaccination_record.xml`: animal ID, vaccine type, administered date, drug expiry, quantity (ml), withdrawal days, reason, vet name, phone and cost (TZS). Extra fields are optional for compatibility with existing records; validation is independent of the unverified Android business rules. This prototype records user-provided values and provides no dosage or withdrawal guidance. Batch recording, editing/deletion and backend integration are not implemented.
+
+## Medication tracking
+
+Open an animal profile and select Record medication. The form and history include drug used, disease type, date of diagnosis, treatment duration, expiry, quantity, withdrawal days, and vet contact details. The fields are based on the APK's `fragment_record_medication.xml` and `item_medication_record.xml`; free-text disease entry, optional fields, and validation are independent prototype decisions. The original disease picker values and backend rules are not verified. Records are stored locally and old JSON remains decodable. This is a record-keeping demo, not medical advice. No batch recording, editing, deletion or server integration.
