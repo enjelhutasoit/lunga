@@ -1,5 +1,9 @@
 import SwiftUI
 import Charts
+import CoreImage.CIFilterBuiltins
+import UIKit
+import VisionKit
+import AVFoundation
 import Observation
 
 @main struct PigFarmApp: App {
@@ -47,6 +51,11 @@ import Observation
         try next.recordWeight(pigID: id, record: record)
         try save(next)
     }
+    func recordDisposition(_ id: UUID, disposition: AnimalDisposition) throws {
+        var next = herd
+        try next.recordDisposition(pigID: id, disposition: disposition)
+        try save(next)
+    }
     private func save(_ next: Herd) throws {
         if let loadWarning { throw NSError(domain: "FarmStore", code: 1, userInfo: [NSLocalizedDescriptionKey: loadWarning]) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -90,10 +99,10 @@ struct Dashboard: View {
                     Label("DEMO FARM", systemImage: "leaf.fill")
                         .font(.caption.weight(.semibold)).tracking(2).foregroundStyle(Palette.lime)
                     Text(store.herd.farms.count == 1 ? (store.herd.farms.first?.name ?? "Your farms") : "Your farms").font(.title.bold()).foregroundStyle(.white)
-                    Text("\(store.herd.farms.count) farm(s) · All registered animals").font(.subheadline).foregroundStyle(.white)
+                    Text("\(store.herd.farms.count) farm(s) · Current inventory").font(.subheadline).foregroundStyle(.white)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("\(store.herd.pigs.count)").font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        Text("registered pigs").font(.subheadline)
+                        Text("\(store.herd.pigs.filter { $0.status == .active }.count)").font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        Text("active pigs").font(.subheadline)
                     }.foregroundStyle(.white)
                     Capsule().fill(Palette.farmAccent).frame(height: 5).accessibilityHidden(true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -143,8 +152,8 @@ struct Dashboard: View {
             .sheet(isPresented: $add) { NavigationStack { RegistrationView() } }
     }
     @ViewBuilder private var metrics: some View {
-        Metric(title: "With vaccine record", value: store.herd.vaccinatedCount, icon: "checkmark.shield")
-        Metric(title: "No record", value: store.herd.pigs.count - store.herd.vaccinatedCount, icon: "clock")
+        Metric(title: "Active with vaccine record", value: store.herd.pigs.filter { $0.status == .active && !$0.vaccinations.isEmpty }.count, icon: "checkmark.shield")
+        Metric(title: "Active without record", value: store.herd.pigs.filter { $0.status == .active && $0.vaccinations.isEmpty }.count, icon: "clock")
     }
 }
 struct Metric: View {
@@ -173,13 +182,19 @@ struct RecordsView: View {
     @State private var add = false
     @State private var filter: RecordFilter = .all
     @State private var farmID: UUID?
-    var filtered: [Pig] { store.herd.records(matching: query, filter: filter, farmID: farmID) }
+    @State private var status: AnimalStatus? = .active
+    @State private var lookup = false
+    var filtered: [Pig] { store.herd.records(matching: query, filter: filter, farmID: farmID, status: status) }
     var body: some View {
         List {
             Section {
                 Picker("Farm", selection: $farmID) {
                     Text("All farms").tag(nil as UUID?)
                     ForEach(store.herd.farms) { farm in Text(farm.name).tag(Optional(farm.id)) }
+                }
+                Picker("Animal status", selection: $status) {
+                    Text("All statuses").tag(nil as AnimalStatus?)
+                    ForEach(AnimalStatus.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
                 }
                 Picker("Vaccination records", selection: $filter) {
                     ForEach(RecordFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -195,22 +210,28 @@ struct RecordsView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Pig ID · \(pig.tag)").font(.headline)
                             Text("\(pig.breed) · \(pig.sex.rawValue)").font(.subheadline).foregroundStyle(.secondary)
-                            Text(store.herd.farm(id: pig.assignedFarmID)?.name ?? "Unknown farm").font(.caption).foregroundStyle(.secondary)
+                            Text((store.herd.farm(id: pig.assignedFarmID)?.name ?? "Unknown farm") + " · " + pig.status.rawValue).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer(); Text("\(pig.weight.formatted()) kg").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                     }.padding(.vertical, 6)
                 }
             }
         }.navigationTitle("Animal records").searchable(text: $query, prompt: "Search tag, breed or source")
-            .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Register animal", systemImage: "plus") } } }
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button { lookup = true } label: { Label("Scan or enter QR", systemImage: "qrcode.viewfinder") }
+                    Button { add = true } label: { Label("Register animal", systemImage: "plus") }
+                }
+            }
             .sheet(isPresented: $add) { NavigationStack { RegistrationView(initialFarmID: farmID ?? Farm.demo.id) } }
+            .sheet(isPresented: $lookup) { NavigationStack { AnimalLookupView() } }
     }
 }
 struct PigDetail: View {
     @Environment(FarmStore.self) private var store
     let id: UUID
     private enum Entry: String, Identifiable {
-        case vaccination, medication, deworming, check, movement, profile, weight
+        case vaccination, medication, deworming, check, movement, profile, weight, sale, death
         var id: String { rawValue }
     }
     @State private var entry: Entry?
@@ -230,15 +251,28 @@ struct PigDetail: View {
                             }
                         }
                         Divider()
+                        LabeledContent("Status", value: pig.status.rawValue)
                         LabeledContent("Gender", value: pig.sex.rawValue)
                         LabeledContent("Weight (kg)", value: pig.weight.formatted())
                         LabeledContent("Date of birth", value: pig.birthDate.formatted(date: .abbreviated, time: .omitted))
                         LabeledContent("Age", value: ageLabel(for: pig))
                     }.padding(.vertical, 8)
                 }
+                Section("Identification") {
+                    NavigationLink { AnimalQRView(pig: pig) } label: { Label("Animal QR code", systemImage: "qrcode") }
+                }
+                Section("Lifecycle") {
+                    if let disposition = pig.disposition {
+                        DispositionRow(record: disposition)
+                        Text("This animal's history is read-only.").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Button { entry = .sale } label: { Label("Record sale", systemImage: "banknote") }
+                        Button { entry = .death } label: { Label("Record death", systemImage: "archivebox") }
+                    }
+                }
                 Section("Growth and profile") {
-                    Button { entry = .profile } label: { Label("Edit animal profile", systemImage: "square.and.pencil") }
-                    Button { entry = .weight } label: { Label("Record weight", systemImage: "scalemass") }
+                    Button { entry = .profile } label: { Label("Edit animal profile", systemImage: "square.and.pencil") }.disabled(pig.status != .active)
+                    Button { entry = .weight } label: { Label("Record weight", systemImage: "scalemass") }.disabled(pig.status != .active)
                     NavigationLink { WeightHistoryView(pigID: pig.id) } label: {
                         LabeledContent("Weight history", value: pig.weights.count.formatted())
                     }
@@ -256,7 +290,7 @@ struct PigDetail: View {
                     Button { entry = .check } label: {
                         Label("Record health check", systemImage: "stethoscope").font(.headline)
                     }
-                }
+                }.disabled(pig.status != .active)
                 if pig.sex == .female {
                     Section("Reproduction") {
                         NavigationLink { ReproductionHistory(pigID: pig.id) } label: {
@@ -267,7 +301,7 @@ struct PigDetail: View {
                 Section("Farm and room") {
                     LabeledContent("Farm", value: store.herd.farm(id: pig.assignedFarmID)?.name ?? "Unknown farm")
                     LabeledContent("Room", value: roomName(farmID: pig.assignedFarmID, roomID: pig.roomID))
-                    Button { entry = .movement } label: { Label("Record movement", systemImage: "arrow.left.arrow.right") }
+                    Button { entry = .movement } label: { Label("Record movement", systemImage: "arrow.left.arrow.right") }.disabled(pig.status != .active)
                     if !pig.movements.isEmpty {
                         NavigationLink { AnimalMovementHistory(pigID: pig.id) } label: { Text("Movement history") }
                     }
@@ -321,6 +355,8 @@ struct PigDetail: View {
                     case .movement: AnimalMovementForm(pig: pig)
                     case .profile: AnimalProfileForm(pig: pig)
                     case .weight: WeightEntryForm(pig: pig)
+                    case .sale: DispositionForm(pig: pig, status: .sold)
+                    case .death: DispositionForm(pig: pig, status: .deceased)
                     }
                 }
             }
@@ -681,7 +717,7 @@ struct ReproductionHistory: View {
             List {
                 Section("Record activity") {
                     ForEach(ReproductionKind.allCases) { kind in
-                        Button { entry = kind } label: { Label(kind.rawValue, systemImage: "plus.circle") }
+                        Button { entry = kind } label: { Label(kind.rawValue, systemImage: "plus.circle") }.disabled(pig.status != .active)
                     }
                 }
                 Section("History") {
@@ -1014,11 +1050,14 @@ struct FarmReportView: View {
         let stats = store.herd.statistics(for: farmID)
         List {
             Section("Registered animals") {
-                LabeledContent("Total animals", value: stats.animals.formatted())
-                LabeledContent("Female", value: stats.female.formatted())
-                LabeledContent("Male", value: stats.male.formatted())
+                LabeledContent("Total registered", value: stats.animals.formatted())
+                LabeledContent("Active", value: stats.active.formatted())
+                LabeledContent("Sold", value: stats.sold.formatted())
+                LabeledContent("Deceased", value: stats.deceased.formatted())
+                LabeledContent("Active female", value: stats.female.formatted())
+                LabeledContent("Active male", value: stats.male.formatted())
                 LabeledContent("Assigned to rooms", value: stats.assignedToRoom.formatted())
-                LabeledContent("Unassigned", value: (stats.animals - stats.assignedToRoom).formatted())
+                LabeledContent("Unassigned", value: (stats.active - stats.assignedToRoom).formatted())
             }
             Section("Recorded activities") {
                 LabeledContent("Vaccinations", value: stats.vaccinationRecords.formatted())
@@ -1027,7 +1066,12 @@ struct FarmReportView: View {
                 LabeledContent("Health checks", value: stats.healthChecks.formatted())
                 LabeledContent("Reproduction records", value: stats.reproductionRecords.formatted())
             }
-            Section { Text("Counts reflect animals currently assigned to this farm, including their recorded histories. Sales, expenses, profit and mortality are not calculated.").font(.caption).foregroundStyle(.secondary) }
+            Section("Sales and mortality") {
+                LabeledContent("Recorded sales (TZS)", value: stats.totalSalesTZS.formatted())
+                NavigationLink { FarmDispositionHistory(farmID: farmID, status: .sold) } label: { Text("Sales records") }
+                NavigationLink { FarmDispositionHistory(farmID: farmID, status: .deceased) } label: { Text("Death records") }
+            }
+            Section { Text("Counts are based on the current or last assigned farm. Sales are recorded gross receipts, not profit. Mortality rates and expenses are not calculated.").font(.caption).foregroundStyle(.secondary) }
         }.navigationTitle("Farm statistics")
     }
 }
@@ -1235,10 +1279,244 @@ struct WeightHistoryView: View {
                     }
                 }
             }.navigationTitle("Weight history")
-                .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Record weight", systemImage: "plus") } } }
+                .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Record weight", systemImage: "plus") }.disabled(pig.status != .active) } }
                 .sheet(isPresented: $add) { NavigationStack { WeightEntryForm(pig: pig) } }
         } else {
             ContentUnavailableView("Animal not found", systemImage: "questionmark.folder")
+        }
+    }
+}
+
+
+struct DispositionRow: View {
+    let record: AnimalDisposition
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LabeledContent("Status", value: record.details.status.rawValue)
+            LabeledContent("Date", value: record.date.formatted(date: .abbreviated, time: .omitted))
+            switch record.details {
+            case let .sale(amount, reason, details, name, phone):
+                LabeledContent("Amount (TZS)", value: amount.formatted())
+                LabeledContent("Reason", value: reason)
+                if let details { LabeledContent("Sale details", value: details) }
+                if let name { LabeledContent("Buyer name", value: name) }
+                if let phone { LabeledContent("Buyer phone", value: phone) }
+            case let .death(type, disease, reason):
+                LabeledContent("Death type", value: type)
+                if let disease { LabeledContent("Disease type", value: disease) }
+                LabeledContent("Reason", value: reason)
+            }
+        }.font(.subheadline)
+    }
+}
+
+struct DispositionForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let pig: Pig
+    let status: AnimalStatus
+    @State private var date = Date.now
+    @State private var amount = "", reason = "", details = "", buyerName = "", buyerPhone = ""
+    @State private var deathType = "", disease = ""
+    @State private var error: String?
+    @State private var confirm = false
+    private var isSale: Bool { status == .sold }
+    var body: some View {
+        Form {
+            Section("Animal") {
+                LabeledContent("Animal ID", value: pig.tag)
+                DatePicker("Date", selection: $date, in: min(Calendar.current.startOfDay(for: pig.latestRecordDate), Date.now)...Date.now, displayedComponents: .date)
+            }
+            Section(isSale ? "Sale details" : "Death details") {
+                if isSale {
+                    TextField("Amount (whole TZS)", text: $amount).keyboardType(.numberPad)
+                    TextField("Sale details (optional)", text: $details, axis: .vertical).lineLimit(2...4)
+                } else {
+                    TextField("Death type", text: $deathType)
+                    TextField("Disease type (optional)", text: $disease)
+                }
+                TextField("Reason", text: $reason, axis: .vertical).lineLimit(2...4)
+            }
+            if isSale {
+                Section("Buyer (optional)") {
+                    TextField("Buyer name", text: $buyerName)
+                    TextField("Buyer phone", text: $buyerPhone).keyboardType(.phonePad)
+                }
+            }
+            Section { Text("This removes the animal from active inventory and preserves its history. This demo does not support reversing the record.").font(.caption).foregroundStyle(.secondary) }
+            if let error { Text(error).foregroundStyle(.red) }
+        }.navigationTitle(isSale ? "Record sale" : "Record death").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { confirm = true } }
+            }
+            .confirmationDialog("Finalize animal record?", isPresented: $confirm, titleVisibility: .visible) {
+                Button(isSale ? "Confirm sale" : "Confirm death", role: .destructive, action: save)
+                Button("Cancel", role: .cancel) { }
+            }
+    }
+    private func save() {
+        do {
+            let value: DispositionDetails
+            if isSale {
+                guard let amount = Int64(amount.trimmingCharacters(in: .whitespacesAndNewlines)) else { throw FarmError.invalidDisposition }
+                value = .sale(amountTZS: amount, reason: reason, details: details, buyerName: buyerName, buyerPhone: buyerPhone)
+            } else {
+                value = .death(type: deathType, disease: disease, reason: reason)
+            }
+            try store.recordDisposition(pig.id, disposition: AnimalDisposition(date: date, details: value))
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+struct FarmDispositionHistory: View {
+    @Environment(FarmStore.self) private var store
+    let farmID: UUID
+    let status: AnimalStatus
+    var body: some View {
+        let animals = store.herd.records(farmID: farmID, status: status).sorted {
+            ($0.disposition?.date ?? .distantPast) > ($1.disposition?.date ?? .distantPast)
+        }
+        List {
+            if animals.isEmpty { ContentUnavailableView("No records", systemImage: "archivebox") }
+            ForEach(animals) { pig in
+                if let record = pig.disposition {
+                    NavigationLink { PigDetail(id: pig.id) } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(pig.tag).font(.headline)
+                            DispositionRow(record: record)
+                        }.padding(.vertical, 4)
+                    }
+                }
+            }
+        }.navigationTitle(status == .sold ? "Sales records" : "Death records")
+    }
+}
+
+struct AnimalQRView: View {
+    let pig: Pig
+    private var payload: String { AnimalQR.payload(for: pig.id) }
+    private var image: UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(payload.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)),
+              let cgImage = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return UIImage(cgImage: cgImage)
+    }
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                Text(pig.tag).font(.title.bold())
+                if let image {
+                    Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
+                        .frame(maxWidth: 240).padding(24).background(.white)
+                        .accessibilityLabel("QR code for animal " + pig.tag)
+                } else { Text("QR code unavailable").foregroundStyle(.secondary) }
+                Text(payload).font(.caption.monospaced()).textSelection(.enabled)
+                ShareLink(item: payload) { Label("Share identifier", systemImage: "square.and.arrow.up") }
+                Text("The code contains only a local record identifier. It works when the corresponding record exists on the receiving device; Android QR compatibility is not established.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }.padding(24)
+        }.navigationTitle("Animal QR code")
+    }
+}
+
+struct AnimalLookupView: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var payload = ""
+    @State private var scanned = false
+    @State private var camera = false
+    @State private var cameraError: String?
+    var body: some View {
+        Form {
+            Section("QR identifier") {
+                TextField("Paste local QR identifier", text: $payload).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button("Find animal") { scanned = true }
+                Button { requestCamera() } label: { Label("Scan QR with camera", systemImage: "qrcode.viewfinder") }
+                if let cameraError { Text(cameraError).font(.caption).foregroundStyle(.secondary) }
+            }
+            if scanned {
+                Section("Result") {
+                    if let pig = store.herd.animal(forQR: payload) {
+                        NavigationLink { PigDetail(id: pig.id) } label: { LabeledContent(pig.tag, value: pig.status.rawValue) }
+                    } else { Text("No matching local animal. Check the QR identifier.").foregroundStyle(.secondary) }
+                }
+            }
+        }.navigationTitle("Animal lookup").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .onChange(of: payload) { _, _ in scanned = false }
+            .sheet(isPresented: $camera) {
+                NavigationStack {
+                    LocalQRScanner { code in
+                        payload = code
+                        camera = false
+                    } onError: { message in
+                        cameraError = message
+                        camera = false
+                    }
+                    .navigationTitle("Scan QR").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { camera = false } } }
+                }
+            }
+    }
+    private func requestCamera() {
+        guard DataScannerViewController.isSupported else {
+            cameraError = "Camera scanning is unsupported here. Paste the identifier instead."
+            return
+        }
+        Task { @MainActor in
+            let allowed: Bool
+            switch AVCaptureDevice.authorizationStatus(for: .video) {
+            case .authorized: allowed = true
+            case .notDetermined: allowed = await AVCaptureDevice.requestAccess(for: .video)
+            default: allowed = false
+            }
+            guard allowed, DataScannerViewController.isAvailable else {
+                cameraError = "Camera unavailable or permission denied. Paste the identifier instead."
+                return
+            }
+            cameraError = nil
+            camera = true
+        }
+    }
+}
+
+struct LocalQRScanner: UIViewControllerRepresentable {
+    let onCode: (String) -> Void
+    let onError: (String) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])], qualityLevel: .balanced, recognizesMultipleItems: false, isHighFrameRateTrackingEnabled: false, isHighlightingEnabled: true)
+        scanner.delegate = context.coordinator
+        do { try scanner.startScanning() }
+        catch { let message = error.localizedDescription; Task { @MainActor in onError(message) } }
+        return scanner
+    }
+    func updateUIViewController(_ uiViewController: DataScannerViewController, context: Context) {}
+    static func dismantleUIViewController(_ uiViewController: DataScannerViewController, coordinator: Coordinator) { uiViewController.stopScanning() }
+
+    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        let parent: LocalQRScanner
+        private var completed = false
+        init(parent: LocalQRScanner) { self.parent = parent }
+        func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+            guard !completed else { return }
+            for item in addedItems {
+                if case .barcode(let barcode) = item, let value = barcode.payloadStringValue {
+                    completed = true
+                    dataScanner.stopScanning()
+                    parent.onCode(value)
+                    return
+                }
+            }
+        }
+        func dataScanner(_ dataScanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+            guard !completed else { return }
+            completed = true
+            parent.onError("Camera scanning became unavailable. Paste the identifier instead.")
         }
     }
 }
