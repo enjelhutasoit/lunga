@@ -248,7 +248,7 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
     }
 }
 enum FarmError: LocalizedError, Equatable {
-    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate, invalidDisposition, inactiveAnimal
+    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter, invalidFarm, duplicateFarm, missingFarm, invalidRoom, duplicateRoom, missingRoom, invalidMovement, invalidProfile, invalidWeight, duplicateWeightDate, invalidDisposition, inactiveAnimal, invalidFarmCost, duplicateCost, invalidReportPeriod
     var errorDescription: String? {
         switch self {
         case .invalidFields: "Enter a tag, breed and valid positive weight."
@@ -279,12 +279,96 @@ enum FarmError: LocalizedError, Equatable {
         case .duplicateWeightDate: "A weight has already been recorded for this day."
         case .invalidDisposition: "Enter a valid reason, amount or death type, and a date not before existing records."
         case .inactiveAnimal: "This animal is sold or deceased. Its history is read-only."
+        case .invalidFarmCost: "Enter a description and a positive amount in whole Tanzanian shillings."
+        case .duplicateCost: "This cost has already been recorded."
+        case .invalidReportPeriod: "Choose a start date on or before the end date."
         }
     }
 }
+enum FarmCostKind: String, Codable, CaseIterable, Sendable, Identifiable {
+    case purchase = "Purchase", expense = "Other expense"
+    var id: String { rawValue }
+}
+
+struct FarmCost: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var farmID: UUID
+    var date: Date
+    var kind: FarmCostKind
+    var description: String
+    var amountTZS: Int64
+    var supplier: String? = nil
+    var notes: String? = nil
+}
+
+struct FarmFinancialEntry: Identifiable, Equatable, Sendable {
+    enum Kind: String, Sendable { case sale = "Animal sale", purchase = "Purchase", expense = "Other expense" }
+    let id: UUID
+    let date: Date
+    let kind: Kind
+    let description: String
+    let amountTZS: Int64
+}
+
+struct FarmFinancialReport: Equatable, Sendable {
+    let farmID: UUID
+    let start: Date
+    let end: Date
+    let entries: [FarmFinancialEntry]
+
+    private func total(_ kind: FarmFinancialEntry.Kind) -> Decimal {
+        entries.filter { $0.kind == kind }.reduce(Decimal.zero) { $0 + Decimal($1.amountTZS) }
+    }
+    var sales: Decimal { total(.sale) }
+    var purchases: Decimal { total(.purchase) }
+    var expenses: Decimal { total(.expense) }
+    var totalCosts: Decimal { purchases + expenses }
+    var recordedBalance: Decimal { sales - totalCosts }
+}
+
 struct Herd: Codable, Equatable, Sendable {
     private(set) var pigs: [Pig]
     private var farmRecords: [Farm]? = nil
+    private var costRecords: [FarmCost]? = nil
+    var costs: [FarmCost] { costRecords ?? [] }
+
+    mutating func recordCost(_ cost: FarmCost, now: Date = .now) throws {
+        guard farm(id: cost.farmID) != nil else { throw FarmError.missingFarm }
+        guard cost.date <= now else { throw FarmError.futureDate }
+        guard !costs.contains(where: { $0.id == cost.id }) else { throw FarmError.duplicateCost }
+        func clean(_ text: String?) -> String? {
+            guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+            return value
+        }
+        guard cost.amountTZS > 0, let description = clean(cost.description) else { throw FarmError.invalidFarmCost }
+        var value = cost
+        value.description = description
+        value.supplier = clean(cost.supplier)
+        value.notes = clean(cost.notes)
+        costRecords = costs + [value]
+    }
+
+    func financialReport(farmID: UUID, start: Date, end: Date, calendar: Calendar = .current) throws -> FarmFinancialReport {
+        guard farm(id: farmID) != nil else { throw FarmError.missingFarm }
+        let first = calendar.startOfDay(for: start)
+        let last = calendar.startOfDay(for: end)
+        guard first <= last, let upper = calendar.date(byAdding: .day, value: 1, to: last) else { throw FarmError.invalidReportPeriod }
+        func includes(_ date: Date) -> Bool { date >= first && date < upper }
+        var entries = costs.filter { $0.farmID == farmID && includes($0.date) }.map { cost in
+            FarmFinancialEntry(id: cost.id, date: cost.date, kind: cost.kind == .purchase ? .purchase : .expense, description: cost.description, amountTZS: cost.amountTZS)
+        }
+        for pig in animals(in: farmID) {
+            guard let disposition = pig.disposition, includes(disposition.date),
+                  case let .sale(amount, _, _, _, _) = disposition.details else { continue }
+            entries.append(FarmFinancialEntry(id: pig.id, date: disposition.date, kind: .sale, description: "Animal " + pig.tag, amountTZS: amount))
+        }
+        entries.sort {
+            if $0.date != $1.date { return $0.date > $1.date }
+            if $0.kind != $1.kind { return $0.kind.rawValue < $1.kind.rawValue }
+            return $0.id.uuidString < $1.id.uuidString
+        }
+        return FarmFinancialReport(farmID: farmID, start: first, end: last, entries: entries)
+    }
     init(pigs: [Pig] = []) { self.pigs = pigs }
     var farms: [Farm] { farmRecords ?? [Farm.demo] }
 
