@@ -26,6 +26,27 @@ struct Medication: Identifiable, Codable, Equatable, Sendable {
     var vetName: String? = nil
     var vetPhone: String? = nil
 }
+struct Deworming: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var date: Date
+    var drug: String
+}
+struct HealthCheck: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var date: Date
+    var symptoms: String
+    var temperatureC: Double? = nil
+    var comment: String? = nil
+}
+struct HealthActivity: Identifiable, Equatable, Sendable {
+    enum Kind: String, Sendable { case vaccination = "Vaccination", medication = "Medication", deworming = "Deworming", check = "Health check" }
+    let id: UUID
+    let pigID: UUID
+    let tag: String
+    let date: Date
+    let kind: Kind
+    let summary: String
+}
 struct Pig: Identifiable, Codable, Equatable, Sendable {
     var id = UUID()
     var tag: String
@@ -41,9 +62,13 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
     // Optional storage preserves decoding of pre-medication JSON records.
     var medicationRecords: [Medication]? = nil
     var medications: [Medication] { medicationRecords ?? [] }
+    var dewormingRecords: [Deworming]? = nil
+    var healthCheckRecords: [HealthCheck]? = nil
+    var dewormings: [Deworming] { dewormingRecords ?? [] }
+    var healthChecks: [HealthCheck] { healthCheckRecords ?? [] }
 }
 enum FarmError: LocalizedError, Equatable {
-    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration
+    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature
     var errorDescription: String? {
         switch self {
         case .invalidFields: "Enter a tag, breed and valid positive weight."
@@ -56,6 +81,9 @@ enum FarmError: LocalizedError, Equatable {
         case .invalidCost: "Cost must be a nonnegative number."
         case .invalidMedication: "Enter the drug, disease type and a valid record date."
         case .invalidDuration: "Drug duration must be a positive whole number of days."
+        case .invalidDeworming: "Enter the drug and a valid record date."
+        case .invalidHealthCheck: "Enter observed symptoms and a valid record date."
+        case .invalidTemperature: "Enter a positive, finite temperature in Celsius."
         }
     }
 }
@@ -123,6 +151,40 @@ struct Herd: Codable, Equatable, Sendable {
         value.vetName = cleaned(value.vetName)
         value.vetPhone = cleaned(value.vetPhone)
         pigs[index].medicationRecords = pigs[index].medications + [value]
+    }
+    mutating func deworm(pigID: UUID, record: Deworming, now: Date = .now) throws {
+        guard let index = pigs.firstIndex(where: { $0.id == pigID }) else { throw FarmError.missingPig }
+        var value = record
+        value.drug = record.drug.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.drug.isEmpty else { throw FarmError.invalidDeworming }
+        guard value.date <= now else { throw FarmError.futureDate }
+        guard value.date >= Calendar.current.startOfDay(for: pigs[index].birthDate) else { throw FarmError.invalidDeworming }
+        pigs[index].dewormingRecords = pigs[index].dewormings + [value]
+    }
+    mutating func recordHealthCheck(pigID: UUID, record: HealthCheck, now: Date = .now) throws {
+        guard let index = pigs.firstIndex(where: { $0.id == pigID }) else { throw FarmError.missingPig }
+        var value = record
+        value.symptoms = record.symptoms.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.symptoms.isEmpty else { throw FarmError.invalidHealthCheck }
+        guard value.date <= now else { throw FarmError.futureDate }
+        guard value.date >= Calendar.current.startOfDay(for: pigs[index].birthDate) else { throw FarmError.invalidHealthCheck }
+        if let temp = value.temperatureC, !temp.isFinite || temp <= 0 { throw FarmError.invalidTemperature }
+        let comment = value.comment?.trimmingCharacters(in: .whitespacesAndNewlines)
+        value.comment = comment == "" ? nil : comment
+        pigs[index].healthCheckRecords = pigs[index].healthChecks + [value]
+    }
+    var healthActivity: [HealthActivity] {
+        var events: [HealthActivity] = []
+        for pig in pigs {
+            events += pig.vaccinations.map { HealthActivity(id: $0.id, pigID: pig.id, tag: pig.tag, date: $0.date, kind: .vaccination, summary: $0.name) }
+            events += pig.medications.map { HealthActivity(id: $0.id, pigID: pig.id, tag: pig.tag, date: $0.date, kind: .medication, summary: $0.drug) }
+            events += pig.dewormings.map { HealthActivity(id: $0.id, pigID: pig.id, tag: pig.tag, date: $0.date, kind: .deworming, summary: $0.drug) }
+            events += pig.healthChecks.map { HealthActivity(id: $0.id, pigID: pig.id, tag: pig.tag, date: $0.date, kind: .check, summary: $0.symptoms) }
+        }
+        return events.sorted { lhs, rhs in
+            if lhs.date != rhs.date { return lhs.date > rhs.date }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
     }
     static var sample: Herd {
         let now = Date()
