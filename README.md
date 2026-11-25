@@ -8,12 +8,14 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 | --- | --- |
 | Home | Farm summary, herd metrics, quick actions, recent health activity |
 | Records | Farm-scoped search/filter, registration, editable breed, origin, family and health notes |
+| Identification | Local animal QR generation, camera scanning and paste-based lookup |
+| Lifecycle | Sale/death entry, status filtering, preserved read-only historical records |
 | Growth | Dated weight measurements, current weight, history and Swift Charts trend |
 | Health | Vaccinations, medication, deworming, health checks and timeline |
 | Reproduction | Heat detection, pregnancy checks, insemination, farrowing and weaning records |
 | Farms | Create/edit farm profiles, create rooms, browse farm and room inventory |
 | Movement | Assign animals during registration or record dated farm/room movements with history |
-| Statistics | Per-farm registered animals, sex distribution, room assignment and activity counts |
+| Statistics | Per-farm active/sold/deceased counts, active room occupancy, gross recorded sales (TZS) and activity counts |
 | Storage | Local JSON, legacy record decoding, atomic writes |
 
 ## Run
@@ -34,13 +36,15 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 6. Record a move to another farm or room. Verify movement history and statistics.
 7. Edit the animal profile, record weights on different dates, and inspect the weight chart and history.
 8. Filter Records by farm and confirm new registration defaults to the selected farm.
-9. Relaunch the app to confirm local persistence.
+9. Open an animal QR code and paste its identifier into Records > Scan or enter QR. On supported physical devices, scan a QR code displayed on a second device.
+10. Record a fictional sale or death; verify archived status, active room occupancy, report counts and history.
+11. Relaunch the app to confirm local persistence.
 
 ## Design and evidence
 
 The application independently adapts publicly described livestock workflows and inspected Android resource layouts. Farm management references include `fragment_addfarm.xml`, `fragment_addfarm_finish.xml`, `fragment_farm_details.xml`, `fragment_farm_rooms_records.xml`, `item_room_record.xml`, `fragment_record_animal_movement.xml`, and `fragment_farm_reports.xml`. Free text fields, default farm migration, room creation, cross-farm moves, and chronological validation are prototype decisions; original server-side rules are not verified.
 
-Statistics reflect the currently assigned animals and their stored histories, not historical farm attribution. Financial figures, animal mortality, sales status, and reproductive outcomes are not inferred from incomplete data. No veterinary or reproductive recommendations are provided.
+Statistics reflect the currently assigned animals and their stored histories, not historical farm attribution. Sale and death counts are based on explicit local disposition records. Financial expenses, profits, mortality rates and reproductive outcomes are not inferred from incomplete data. No veterinary or reproductive recommendations are provided.
 
 ## Profile editing and growth tracking
 
@@ -48,17 +52,26 @@ The source APK includes `fragment_edit_animal_profile.xml`, `fragment_record_wei
 
 Weight history stores one positive finite measurement per calendar day, with optional notes. Backfilled measurements are sorted chronologically, and the latest dated measurement sets the displayed weight. Legacy registration weight is preserved until the first dated measurement; its original date is not invented. The chart appears only when at least two measurements exist. Farm filters combine with search and vaccination filters; other tabs remain global.
 
+## Lifecycle, QR identification and reports
+
+The inspected Android resources are `fragment_record_death.xml`, `fragment_record_sales.xml`, `fragment_animal_qr_code.xml`, `fragment_animal_scan_details.xml`, `fragment_q_r_scanner.xml`, and `fragment_farm_reports.xml`. Death records capture type, optional disease and reason. Sale records capture whole TZS amount, reason, optional details and buyer information. The source shows a decimal amount field; the prototype deliberately stores whole shillings without floating-point money arithmetic.
+
+Sold and deceased are mutually exclusive terminal states, with confirmation and read-only history. The disposition date cannot precede the latest recorded event (calendar-day resolution). Room occupancy and dashboard inventory exclude inactive animals; archived profiles retain their last farm and room. Farm totals represent current/last assigned animals, and sales are gross recorded receipts rather than audited accounts. No correction/reversal workflow or calculated mortality percentage.
+
+QR payloads use an independent `pigfarm:v1:<UUID>` format, contain no buyer/owner data and resolve only against the local dataset. Use manual paste on simulators or devices without camera support. Camera scanning uses VisionKit on supported hardware with permission, and needs physical device verification. QR image export and Android QR compatibility are not implemented.
+
 ## Not implemented
 
-Backend authentication/synchronization, marketplace, financial reports, PDF/email delivery, QR codes, real push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
+Backend authentication/synchronization, marketplace, complete financial reports, PDF/email delivery, Android QR interoperability, QR image export, real push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
 
 ## Release checklist
 
 - [ ] Run the domain regression suite on the target Swift toolchain.
 - [ ] Compile and run in an iOS 17+ simulator using Xcode 16.2.
-- [ ] Verify registration, farm editing, room creation, moves, health/reproduction records, profile edits, weight measurements, farm filtering and persistence after relaunch.
+- [ ] Verify registration, farm editing, room creation, moves, health/reproduction records, profile edits, weight measurements, farm filtering, QR lookup, sale/death transitions and persistence after relaunch.
+- [ ] Verify camera authorization, scanning and manual fallback on supported hardware.
 - [ ] Check light/dark mode, larger Dynamic Type and VoiceOver on the principal screens.
 - [ ] Capture actual simulator screenshots and a short demo video.
 - [ ] Confirm permission and remove any private data before sharing the repository.
 
-Version 0.3.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
+Version 0.4.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
