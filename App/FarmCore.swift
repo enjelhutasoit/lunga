@@ -47,6 +47,57 @@ struct HealthActivity: Identifiable, Equatable, Sendable {
     let kind: Kind
     let summary: String
 }
+enum ReproductionKind: String, CaseIterable, Codable, Sendable, Identifiable {
+    case heatDetection = "Heat detection"
+    case pregnancyCheck = "Pregnancy check"
+    case insemination = "Insemination"
+    case farrowing = "Farrowing"
+    case weaning = "Weaning"
+    var id: String { rawValue }
+}
+
+enum ReproductionDetails: Codable, Equatable, Sendable {
+    case heatDetection(onHeat: Bool)
+    case pregnancyCheck(pregnant: Bool)
+    case insemination(type: String, boarID: String?, source: String?, sourcePhone: String?)
+    case farrowing(alive: Int, dead: Int, mummified: Int, averageWeightKg: Double?)
+    case weaning(piglets: Int, breed: String, crossBreed: String?)
+
+    var kind: ReproductionKind {
+        switch self {
+        case .heatDetection: .heatDetection
+        case .pregnancyCheck: .pregnancyCheck
+        case .insemination: .insemination
+        case .farrowing: .farrowing
+        case .weaning: .weaning
+        }
+    }
+
+    func validated() throws -> Self {
+        func cleaned(_ text: String?) -> String? {
+            guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+            return value
+        }
+        switch self {
+        case .heatDetection, .pregnancyCheck: return self
+        case let .insemination(type, boarID, source, phone):
+            guard let type = cleaned(type) else { throw FarmError.invalidReproduction }
+            return .insemination(type: type, boarID: cleaned(boarID), source: cleaned(source), sourcePhone: cleaned(phone))
+        case let .farrowing(alive, dead, mummified, weight):
+            guard alive >= 0, dead >= 0, mummified >= 0, alive > 0 || dead > 0 || mummified > 0 else { throw FarmError.invalidLitter }
+            if let weight, !weight.isFinite || weight <= 0 { throw FarmError.invalidLitter }
+            return self
+        case let .weaning(piglets, breed, crossBreed):
+            guard piglets > 0, let breed = cleaned(breed) else { throw FarmError.invalidLitter }
+            return .weaning(piglets: piglets, breed: breed, crossBreed: cleaned(crossBreed))
+        }
+    }
+}
+struct ReproductionRecord: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var date: Date
+    var details: ReproductionDetails
+}
 struct Pig: Identifiable, Codable, Equatable, Sendable {
     var id = UUID()
     var tag: String
@@ -66,9 +117,11 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
     var healthCheckRecords: [HealthCheck]? = nil
     var dewormings: [Deworming] { dewormingRecords ?? [] }
     var healthChecks: [HealthCheck] { healthCheckRecords ?? [] }
+    var reproductionRecords: [ReproductionRecord]? = nil
+    var reproduction: [ReproductionRecord] { reproductionRecords ?? [] }
 }
 enum FarmError: LocalizedError, Equatable {
-    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature
+    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost, invalidMedication, invalidDuration, invalidDeworming, invalidHealthCheck, invalidTemperature, reproductionRequiresFemale, invalidReproduction, invalidLitter
     var errorDescription: String? {
         switch self {
         case .invalidFields: "Enter a tag, breed and valid positive weight."
@@ -84,6 +137,9 @@ enum FarmError: LocalizedError, Equatable {
         case .invalidDeworming: "Enter the drug and a valid record date."
         case .invalidHealthCheck: "Enter observed symptoms and a valid record date."
         case .invalidTemperature: "Enter a positive, finite temperature in Celsius."
+        case .reproductionRequiresFemale: "Select a female animal for this record."
+        case .invalidReproduction: "Enter the required reproduction details and a valid record date."
+        case .invalidLitter: "Enter valid piglet counts, breed and positive weight where applicable."
         }
     }
 }
@@ -185,6 +241,15 @@ struct Herd: Codable, Equatable, Sendable {
             if lhs.date != rhs.date { return lhs.date > rhs.date }
             return lhs.id.uuidString < rhs.id.uuidString
         }
+    }
+    mutating func recordReproduction(pigID: UUID, record: ReproductionRecord, now: Date = .now) throws {
+        guard let index = pigs.firstIndex(where: { $0.id == pigID }) else { throw FarmError.missingPig }
+        guard pigs[index].sex == .female else { throw FarmError.reproductionRequiresFemale }
+        guard record.date <= now else { throw FarmError.futureDate }
+        guard record.date >= Calendar.current.startOfDay(for: pigs[index].birthDate) else { throw FarmError.invalidReproduction }
+        var value = record
+        value.details = try record.details.validated()
+        pigs[index].reproductionRecords = pigs[index].reproduction + [value]
     }
     static var sample: Herd {
         let now = Date()
