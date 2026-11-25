@@ -267,30 +267,75 @@ struct VaccinationForm: View {
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
-    @State private var name = "", notes = ""
+    @State private var name = "", notes = "", quantity = "", withdrawal = ""
+    @State private var reason = "", vetName = "", vetPhone = "", cost = ""
     @State private var date = Date.now
+    @State private var hasExpiry = false
+    @State private var expiry = Date.now
     @State private var error: String?
     var body: some View {
         Form {
-            Section("Animal") { LabeledContent("Tag", value: pig.tag) }
+            Section("Animal") { LabeledContent("Animal ID", value: pig.tag) }
             Section("Vaccination details") {
-                TextField("Vaccine name", text: $name)
+                TextField("Vaccine type", text: $name)
                 DatePicker("Date administered", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
-                TextField("Notes (optional)", text: $notes, axis: .vertical).lineLimit(3...5)
+                Toggle("Record drug expiry date", isOn: $hasExpiry)
+                if hasExpiry { DatePicker("Drug expiry date", selection: $expiry, displayedComponents: .date) }
+                TextField("Drug quantity (ml)", text: $quantity).keyboardType(.decimalPad)
+                TextField("Withdrawal time (days)", text: $withdrawal).keyboardType(.numberPad)
+                TextField("Reason", text: $reason, axis: .vertical).lineLimit(2...4)
             }
+            Section("Veterinarian (optional)") {
+                TextField("Vet name", text: $vetName)
+                TextField("Vet phone number", text: $vetPhone).keyboardType(.phonePad)
+                TextField("Vet cost (TZS)", text: $cost).keyboardType(.decimalPad)
+            }
+            Section("Notes") { TextField("Notes (optional)", text: $notes, axis: .vertical).lineLimit(3...5) }
             if let error { Section { Text(error).foregroundStyle(.red) } }
+            Section { Text("Record supplied values only. This demo does not recommend doses or calculate safe withdrawal periods.").font(.caption).foregroundStyle(.secondary) }
         }.navigationTitle("Record vaccination").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { do { try store.vaccinate(pig.id, Vaccination(name: name, date: date, notes: notes)); dismiss() } catch { self.error = error.localizedDescription } }.fontWeight(.semibold) } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+            }
+    }
+    private func decimal(_ text: String, error: FarmError) throws -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let separator = Locale.current.decimalSeparator ?? "."
+        guard let value = Double(trimmed.replacingOccurrences(of: separator, with: ".")), value.isFinite else { throw error }
+        return value
+    }
+    private func save() {
+        do {
+            let daysText = withdrawal.trimmingCharacters(in: .whitespacesAndNewlines)
+            let days = Int(daysText)
+            if !daysText.isEmpty && days == nil { throw FarmError.invalidWithdrawal }
+            let record = Vaccination(name: name, date: date, notes: notes,
+                expiryDate: hasExpiry ? expiry : nil,
+                quantityML: try decimal(quantity, error: .invalidQuantity),
+                withdrawalDays: days, reason: reason, vetName: vetName, vetPhone: vetPhone,
+                costTZS: try decimal(cost, error: .invalidCost))
+            try store.vaccinate(pig.id, record)
+            dismiss()
+        } catch { self.error = error.localizedDescription }
     }
 }
 struct VaccinationRow: View {
     let record: Vaccination
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(record.name).font(.headline)
-            Text(record.date, style: .date).font(.subheadline).foregroundStyle(.secondary)
+            LabeledContent("Administered on", value: record.date.formatted(date: .abbreviated, time: .omitted))
+            if let expiry = record.expiryDate { LabeledContent("Drug expiry date", value: expiry.formatted(date: .abbreviated, time: .omitted)) }
+            if let quantity = record.quantityML { LabeledContent("Drug quantity (ml)", value: quantity.formatted()) }
+            if let days = record.withdrawalDays { LabeledContent("Withdrawal time (days)", value: days.formatted()) }
+            if let reason = record.reason { LabeledContent("Reason", value: reason) }
+            if let vet = record.vetName { LabeledContent("Vet name", value: vet) }
+            if let phone = record.vetPhone { LabeledContent("Vet phone number", value: phone) }
+            if let cost = record.costTZS { LabeledContent("Vet cost (TZS)", value: cost.formatted()) }
             if !record.notes.isEmpty { Text(record.notes).font(.caption).foregroundStyle(.secondary) }
-        }.padding(.vertical, 4)
+        }.font(.subheadline).padding(.vertical, 6)
     }
 }
 struct HealthView: View {

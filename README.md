@@ -28,3 +28,7 @@ Registration sections are inspired by the Android layout names for basic, source
 ## Dashboard and animal profile
 
 The native dashboard includes a farm header, herd overview, farm activities and recent recorded vaccinations. The profile presents pig ID, breed, gender, weight, birth date and calculated age. These choices are informed by the Android dashboard and specific-animal layouts; the demo does not implement its report, investment, QR, room or parity functions. No official graphics or runtime visual parity are claimed.
+
+## Vaccination records
+
+The single-animal vaccination form includes the fields recovered from `fragment_record_vaccination.xml` and `item_vaccination_record.xml`: animal ID, vaccine type, administered date, drug expiry, quantity (ml), withdrawal days, reason, vet name, phone and cost (TZS). Extra fields are optional for compatibility with existing records; validation is independent of the unverified Android business rules. This prototype records user-provided values and provides no dosage or withdrawal guidance. Batch recording, editing/deletion and backend integration are not implemented.

@@ -6,6 +6,13 @@ struct Vaccination: Identifiable, Codable, Equatable, Sendable {
     var name: String
     var date: Date
     var notes: String
+    var expiryDate: Date? = nil
+    var quantityML: Double? = nil
+    var withdrawalDays: Int? = nil
+    var reason: String? = nil
+    var vetName: String? = nil
+    var vetPhone: String? = nil
+    var costTZS: Double? = nil
 }
 struct Pig: Identifiable, Codable, Equatable, Sendable {
     var id = UUID()
@@ -21,13 +28,17 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
     var healthNotes: String? = nil
 }
 enum FarmError: LocalizedError, Equatable {
-    case invalidFields, duplicateTag, missingPig, futureDate
+    case invalidFields, duplicateTag, missingPig, futureDate, invalidVaccination, invalidQuantity, invalidWithdrawal, invalidCost
     var errorDescription: String? {
         switch self {
         case .invalidFields: "Enter a tag, breed and valid positive weight."
         case .duplicateTag: "An animal with this tag already exists."
         case .missingPig: "This animal no longer exists."
         case .futureDate: "The date cannot be in the future."
+        case .invalidVaccination: "Enter a vaccine type and a valid administration date."
+        case .invalidQuantity: "Drug quantity must be a positive number."
+        case .invalidWithdrawal: "Withdrawal time must be a nonnegative whole number of days."
+        case .invalidCost: "Cost must be a nonnegative number."
         }
     }
 }
@@ -62,9 +73,19 @@ struct Herd: Codable, Equatable, Sendable {
         guard let index = pigs.firstIndex(where: { $0.id == pigID }) else { throw FarmError.missingPig }
         var value = record
         value.name = record.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.name.isEmpty else { throw FarmError.invalidFields }
+        guard !value.name.isEmpty else { throw FarmError.invalidVaccination }
         guard value.date <= now else { throw FarmError.futureDate }
-        guard value.date >= Calendar.current.startOfDay(for: pigs[index].birthDate) else { throw FarmError.invalidFields }
+        guard value.date >= Calendar.current.startOfDay(for: pigs[index].birthDate) else { throw FarmError.invalidVaccination }
+        if let quantity = value.quantityML, !quantity.isFinite || quantity <= 0 { throw FarmError.invalidQuantity }
+        if let days = value.withdrawalDays, days < 0 { throw FarmError.invalidWithdrawal }
+        if let cost = value.costTZS, !cost.isFinite || cost < 0 { throw FarmError.invalidCost }
+        func cleaned(_ text: String?) -> String? {
+            guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return text
+        }
+        value.reason = cleaned(value.reason)
+        value.vetName = cleaned(value.vetName)
+        value.vetPhone = cleaned(value.vetPhone)
         pigs[index].vaccinations.append(value)
     }
     static var sample: Herd {
