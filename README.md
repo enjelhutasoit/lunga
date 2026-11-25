@@ -7,7 +7,8 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 | Module | Available locally |
 | --- | --- |
 | Home | Farm summary, herd metrics, quick actions, recent health activity |
-| Records | Search/filter, animal registration, origin and family details |
+| Records | Farm-scoped search/filter, registration, editable breed, origin, family and health notes |
+| Growth | Dated weight measurements, current weight, history and Swift Charts trend |
 | Health | Vaccinations, medication, deworming, health checks and timeline |
 | Reproduction | Heat detection, pregnancy checks, insemination, farrowing and weaning records |
 | Farms | Create/edit farm profiles, create rooms, browse farm and room inventory |
@@ -31,13 +32,21 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 4. Record a vaccination, medication, deworming or health observation.
 5. For a female animal, open Reproduction and enter a sample history.
 6. Record a move to another farm or room. Verify movement history and statistics.
-7. Relaunch the app to confirm local persistence.
+7. Edit the animal profile, record weights on different dates, and inspect the weight chart and history.
+8. Filter Records by farm and confirm new registration defaults to the selected farm.
+9. Relaunch the app to confirm local persistence.
 
 ## Design and evidence
 
 The application independently adapts publicly described livestock workflows and inspected Android resource layouts. Farm management references include `fragment_addfarm.xml`, `fragment_addfarm_finish.xml`, `fragment_farm_details.xml`, `fragment_farm_rooms_records.xml`, `item_room_record.xml`, `fragment_record_animal_movement.xml`, and `fragment_farm_reports.xml`. Free text fields, default farm migration, room creation, cross-farm moves, and chronological validation are prototype decisions; original server-side rules are not verified.
 
 Statistics reflect the currently assigned animals and their stored histories, not historical farm attribution. Financial figures, animal mortality, sales status, and reproductive outcomes are not inferred from incomplete data. No veterinary or reproductive recommendations are provided.
+
+## Profile editing and growth tracking
+
+The source APK includes `fragment_edit_animal_profile.xml`, `fragment_record_weight.xml`, `fragment_weight_profile_records.xml` and `fragment_weight_records.xml`. This release implements an independent native workflow rather than claiming exact original field behavior. Breed, origin, parent tags and health notes can be edited. Identity, sex and birth date are preserved, and weight/location changes use their dedicated record workflows. Parent tags are text references, not validated pedigree relationships.
+
+Weight history stores one positive finite measurement per calendar day, with optional notes. Backfilled measurements are sorted chronologically, and the latest dated measurement sets the displayed weight. Legacy registration weight is preserved until the first dated measurement; its original date is not invented. The chart appears only when at least two measurements exist. Farm filters combine with search and vaccination filters; other tabs remain global.
 
 ## Not implemented
 
@@ -47,9 +56,9 @@ Backend authentication/synchronization, marketplace, financial reports, PDF/emai
 
 - [ ] Run the domain regression suite on the target Swift toolchain.
 - [ ] Compile and run in an iOS 17+ simulator using Xcode 16.2.
-- [ ] Verify registration, farm editing, room creation, moves, health/reproduction records and persistence after relaunch.
+- [ ] Verify registration, farm editing, room creation, moves, health/reproduction records, profile edits, weight measurements, farm filtering and persistence after relaunch.
 - [ ] Check light/dark mode, larger Dynamic Type and VoiceOver on the principal screens.
 - [ ] Capture actual simulator screenshots and a short demo video.
 - [ ] Confirm permission and remove any private data before sharing the repository.
 
-Version 0.2.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
+Version 0.3.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
