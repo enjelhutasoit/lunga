@@ -1872,9 +1872,8 @@ struct MyAnimalListingsView: View {
         }.navigationTitle("My listings")
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Add listing", systemImage: "plus") } } }
             .sheet(isPresented: $add) { NavigationStack { AnimalListingForm() } }
-            .confirmationDialog("Remove this local listing?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+            .confirmationDialog("Remove this local listing?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { id in
                 Button("Remove", role: .destructive) {
-                    guard let id = removing else { return }
                     do { try store.removeListing(id: id) } catch { self.error = error.localizedDescription }
                     removing = nil
                 }

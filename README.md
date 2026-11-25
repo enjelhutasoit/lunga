@@ -17,6 +17,7 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 | Movement | Assign animals during registration or record dated farm/room movements with history |
 | Statistics | Per-farm active/sold/deceased counts, active room occupancy, gross recorded sales (TZS) and activity counts |
 | Finances | Farm purchases, other expenses, period summaries, and multipage PDF export |
+| Marketplace | Local animal listings, fictional catalog, cart and simulated order history |
 | Storage | Local JSON, legacy record decoding, atomic writes |
 
 ## Run
@@ -40,7 +41,8 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 9. Open an animal QR code and paste its identifier into Records > Scan or enter QR. On supported physical devices, scan a QR code displayed on a second device.
 10. Record a fictional sale or death; verify archived status, active room occupancy, report counts and history.
 11. Open a farm's Purchases and expenses screen; enter fictional costs, choose a financial report period, and export a PDF.
-12. Relaunch the app to confirm local persistence.
+12. Open Market, create a local animal listing, browse the sample catalog, place a simulated order and inspect order history.
+13. Relaunch the app to confirm local persistence.
 
 ## Design and evidence
 
@@ -70,19 +72,26 @@ Financial reports show animal sale receipts, purchases, other expenses, total co
 
 Export PDF uses the native UIGraphicsPDFRenderer and fileExporter, with report totals and paginated transaction rows. The export omits supplier/contact details and notes; long descriptions may be truncated. The user chooses where to save the file. Actual rendering, pagination and Files export require simulator/device verification. The prototype supports entry creation and history but not correction, deletion or payment reconciliation.
 
+## Marketplace simulation
+
+The supplied XAPK was inspected for `fragment_marketplace.xml`, `fragment_product_list.xml`, `fragment_product_buy.xml`, `fragment_record_listing.xml`, `fragment_checkout_page.xml`, `item_product_listing.xml`, and `item_product_on_sale.xml`. The layouts include My listings, List Product, Description, product price/stock, Order Info, Subtotal, VAT, Shipping cost and Place Order. The original checkout also names payment providers. No provider integration is implemented.
+
+This independent local prototype allows one draft listing per active animal, with a whole-TZS asking price and description. Listings are not published, can be removed, and become unavailable when the animal is sold or deceased. Four fictional feed/equipment/supply products form a searchable catalog; stock is simulated and derived from persisted order snapshots. Cart quantities are transient. Orders validate available stock and snapshot unit prices; totals use Decimal. No order changes herd ownership, farm costs, financial reports or real inventory. Shipping, VAT, photos, live listings and payment processing are not simulated.
+
 ## Not implemented
 
-Backend authentication/synchronization, marketplace, full accounting and reconciliation, payment processing, automatic email delivery, Android QR interoperability, QR image export, real push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
+Backend authentication/synchronization, live marketplace, full accounting and reconciliation, payment processing, automatic email delivery, Android QR interoperability, QR image export, real push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
 
 ## Release checklist
 
 - [ ] Run the domain regression suite on the target Swift toolchain.
 - [ ] Compile and run in an iOS 17+ simulator using Xcode 16.2.
 - [ ] Verify registration, farm editing, room creation, moves, health/reproduction records, profile edits, weight measurements, farm filtering, QR lookup, sale/death transitions, purchases, other expenses, financial date filters and persistence after relaunch.
+- [ ] Verify local listings, status changes, cart quantities, stock limits, simulated orders and history after relaunch.
 - [ ] Export and inspect PDFs for empty, single-page and multipage reports.
 - [ ] Verify camera authorization, scanning and manual fallback on supported hardware.
 - [ ] Check light/dark mode, larger Dynamic Type and VoiceOver on the principal screens.
 - [ ] Capture actual simulator screenshots and a short demo video.
 - [ ] Confirm permission and remove any private data before sharing the repository.
 
-Version 0.5.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
+Version 0.6.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
