@@ -236,9 +236,14 @@ struct Pig: Identifiable, Codable, Equatable, Sendable {
     var status: AnimalStatus { disposition?.details.status ?? .active }
 
     var latestRecordDate: Date {
-        let dates = [birthDate] + vaccinations.map(\.date) + medications.map(\.date)
-            + dewormings.map(\.date) + healthChecks.map(\.date) + reproduction.map(\.date)
-            + movements.map(\.date) + weights.map(\.date)
+        var dates = [birthDate]
+        dates.append(contentsOf: vaccinations.map(\.date))
+        dates.append(contentsOf: medications.map(\.date))
+        dates.append(contentsOf: dewormings.map(\.date))
+        dates.append(contentsOf: healthChecks.map(\.date))
+        dates.append(contentsOf: reproduction.map(\.date))
+        dates.append(contentsOf: movements.map(\.date))
+        dates.append(contentsOf: weights.map(\.date))
         return dates.max() ?? birthDate
     }
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import CoreImage
 import CoreImage.CIFilterBuiltins
 import UIKit
 import VisionKit
