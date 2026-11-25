@@ -16,6 +16,7 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 | Farms | Create/edit farm profiles, create rooms, browse farm and room inventory |
 | Movement | Assign animals during registration or record dated farm/room movements with history |
 | Statistics | Per-farm active/sold/deceased counts, active room occupancy, gross recorded sales (TZS) and activity counts |
+| Finances | Farm purchases, other expenses, period summaries, and multipage PDF export |
 | Storage | Local JSON, legacy record decoding, atomic writes |
 
 ## Run
@@ -38,13 +39,14 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 8. Filter Records by farm and confirm new registration defaults to the selected farm.
 9. Open an animal QR code and paste its identifier into Records > Scan or enter QR. On supported physical devices, scan a QR code displayed on a second device.
 10. Record a fictional sale or death; verify archived status, active room occupancy, report counts and history.
-11. Relaunch the app to confirm local persistence.
+11. Open a farm's Purchases and expenses screen; enter fictional costs, choose a financial report period, and export a PDF.
+12. Relaunch the app to confirm local persistence.
 
 ## Design and evidence
 
 The application independently adapts publicly described livestock workflows and inspected Android resource layouts. Farm management references include `fragment_addfarm.xml`, `fragment_addfarm_finish.xml`, `fragment_farm_details.xml`, `fragment_farm_rooms_records.xml`, `item_room_record.xml`, `fragment_record_animal_movement.xml`, and `fragment_farm_reports.xml`. Free text fields, default farm migration, room creation, cross-farm moves, and chronological validation are prototype decisions; original server-side rules are not verified.
 
-Statistics reflect the currently assigned animals and their stored histories, not historical farm attribution. Sale and death counts are based on explicit local disposition records. Financial expenses, profits, mortality rates and reproductive outcomes are not inferred from incomplete data. No veterinary or reproductive recommendations are provided.
+Statistics reflect the currently assigned animals and their stored histories, not historical farm attribution. Sale and death counts are based on explicit local disposition records. Recorded purchases and expenses are explicit local entries. Accounting profits, mortality rates and reproductive outcomes are not inferred from incomplete data. No veterinary or reproductive recommendations are provided.
 
 ## Profile editing and growth tracking
 
@@ -60,18 +62,27 @@ Sold and deceased are mutually exclusive terminal states, with confirmation and 
 
 QR payloads use an independent `pigfarm:v1:<UUID>` format, contain no buyer/owner data and resolve only against the local dataset. Use manual paste on simulators or devices without camera support. Camera scanning uses VisionKit on supported hardware with permission, and needs physical device verification. QR image export and Android QR compatibility are not implemented.
 
+## Farm finances and PDF export
+
+The supplied XAPK contains `fragment_record_purchases.xml`, `fragment_purchases_records.xml`, `fragment_purchases_report_records.xml`, `item_purchases_report_record.xml`, `fragment_farm_reports.xml` and `fragment_sales_report_records.xml`. The purchase form includes the literal label `Cost(Tsh)`. Original financial logic is not verified. The independent demo records purchases and other expenses as mutually exclusive categories using positive whole TZS amounts. Description, supplier and notes are independent prototype fields. Account and phone input fields present in the Android purchase form are deliberately omitted; no payment is processed.
+
+Financial reports show animal sale receipts, purchases, other expenses, total costs and recorded balance for one farm and an inclusive date range. Sales are attributed to the animal's last assigned farm; veterinary costs on health records are not automatically imported. Totals use Decimal, not floating-point money arithmetic. A recorded balance is not accounting profit or a reconciled bank balance. No financial assumptions are inferred from livestock records.
+
+Export PDF uses the native UIGraphicsPDFRenderer and fileExporter, with report totals and paginated transaction rows. The export omits supplier/contact details and notes; long descriptions may be truncated. The user chooses where to save the file. Actual rendering, pagination and Files export require simulator/device verification. The prototype supports entry creation and history but not correction, deletion or payment reconciliation.
+
 ## Not implemented
 
-Backend authentication/synchronization, marketplace, complete financial reports, PDF/email delivery, Android QR interoperability, QR image export, real push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
+Backend authentication/synchronization, marketplace, full accounting and reconciliation, payment processing, automatic email delivery, Android QR interoperability, QR image export, real push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
 
 ## Release checklist
 
 - [ ] Run the domain regression suite on the target Swift toolchain.
 - [ ] Compile and run in an iOS 17+ simulator using Xcode 16.2.
-- [ ] Verify registration, farm editing, room creation, moves, health/reproduction records, profile edits, weight measurements, farm filtering, QR lookup, sale/death transitions and persistence after relaunch.
+- [ ] Verify registration, farm editing, room creation, moves, health/reproduction records, profile edits, weight measurements, farm filtering, QR lookup, sale/death transitions, purchases, other expenses, financial date filters and persistence after relaunch.
+- [ ] Export and inspect PDFs for empty, single-page and multipage reports.
 - [ ] Verify camera authorization, scanning and manual fallback on supported hardware.
 - [ ] Check light/dark mode, larger Dynamic Type and VoiceOver on the principal screens.
 - [ ] Capture actual simulator screenshots and a short demo video.
 - [ ] Confirm permission and remove any private data before sharing the repository.
 
-Version 0.4.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
+Version 0.5.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
