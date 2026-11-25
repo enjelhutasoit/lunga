@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 struct FarmCostsView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     let farmID: UUID
     @State private var kind: FarmCostKind?
@@ -28,8 +29,8 @@ struct FarmCostsView: View {
                     Button { kind = item } label: { Label(item.rawValue, systemImage: "plus.circle") }
                 }
             }
-            Section("History") {
-                Picker("Type", selection: $filter) {
+            Section(language.text("History", "Historia")) {
+                Picker(language.text("Type", "Aina"), selection: $filter) {
                     Text("All costs").tag(nil as FarmCostKind?)
                     ForEach(FarmCostKind.allCases) { item in Text(item.rawValue).tag(Optional(item)) }
                 }
@@ -44,12 +45,13 @@ struct FarmCostsView: View {
                     }.font(.subheadline).padding(.vertical, 4)
                 }
             }
-        }.navigationTitle("Farm costs")
+        }.navigationTitle(language.text("Farm costs", "Gharama za shamba"))
             .sheet(item: $kind) { item in NavigationStack { FarmCostForm(farmID: farmID, kind: item) } }
     }
 }
 
 struct FarmCostForm: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let farmID: UUID
@@ -60,19 +62,19 @@ struct FarmCostForm: View {
     var body: some View {
         Form {
             Section(kind.rawValue) {
-                LabeledContent("Farm", value: store.herd.farm(id: farmID)?.name ?? "Unknown farm")
-                DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: .date)
-                TextField("Description", text: $description)
+                LabeledContent(language.text("Farm", "Shamba"), value: store.herd.farm(id: farmID)?.name ?? "Unknown farm")
+                DatePicker(language.text("Date", "Tarehe"), selection: $date, in: ...Date.now, displayedComponents: .date)
+                TextField(language.text("Description", "Maelezo"), text: $description)
                 TextField("Cost (whole TZS)", text: $amount).keyboardType(.numberPad)
                 TextField("Supplier (optional)", text: $supplier)
-                TextField("Notes (optional)", text: $notes, axis: .vertical).lineLimit(2...4)
+                TextField(language.text("Notes (optional)", "Maelezo (si lazima)"), text: $notes, axis: .vertical).lineLimit(2...4)
             }
             if let error { Text(error).foregroundStyle(.red) }
             Section { Text("Record a purchase once. Use other expense only for separate costs; do not enter the same cost in both categories. No payment is processed.").font(.caption).foregroundStyle(.secondary) }
         }.navigationTitle("Record " + kind.rawValue.lowercased()).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
             }
     }
     private func save() {
@@ -85,6 +87,7 @@ struct FarmCostForm: View {
 }
 
 struct FarmFinanceView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     let farmID: UUID
     @State private var start = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: .now)) ?? .now
@@ -104,13 +107,13 @@ struct FarmFinanceView: View {
             if let report {
                 Section("Recorded totals (TZS)") {
                     LabeledContent("Animal sales", value: report.sales.formatted())
-                    LabeledContent("Purchases", value: report.purchases.formatted())
-                    LabeledContent("Other expenses", value: report.expenses.formatted())
-                    LabeledContent("Total costs", value: report.totalCosts.formatted())
+                    LabeledContent(language.text("Purchases", "Manunuzi"), value: report.purchases.formatted())
+                    LabeledContent(language.text("Other expenses", "Gharama nyingine"), value: report.expenses.formatted())
+                    LabeledContent(language.text("Total costs", "Jumla ya gharama"), value: report.totalCosts.formatted())
                     LabeledContent("Recorded balance", value: report.recordedBalance.formatted()).fontWeight(.semibold)
                 }
-                Section("Transactions") {
-                    if report.entries.isEmpty { Text("No transactions in this period").foregroundStyle(.secondary) }
+                Section(language.text("Transactions", "Miamala")) {
+                    if report.entries.isEmpty { Text(language.text("No transactions in this period", "Hakuna miamala katika kipindi hiki")).foregroundStyle(.secondary) }
                     ForEach(report.entries) { entry in
                         VStack(alignment: .leading, spacing: 5) {
                             Text(entry.description).font(.headline)
@@ -120,14 +123,14 @@ struct FarmFinanceView: View {
                     }
                 }
                 Section {
-                    Button { prepareExport(report) } label: { Label("Export PDF report", systemImage: "doc.richtext") }
+                    Button { prepareExport(report) } label: { Label(language.text("Export PDF report", "Hamisha ripoti ya PDF"), systemImage: "doc.richtext") }
                 }
             } else {
                 Text("Choose a valid report period.").foregroundStyle(.secondary)
             }
             Section { Text("Recorded balance is sales minus purchases and other expenses, not accounting profit. Only explicitly entered costs are included; veterinary costs entered on health records are not automatically imported.").font(.caption).foregroundStyle(.secondary) }
             if let error { Text(error).foregroundStyle(.red) }
-        }.navigationTitle("Financial summary")
+        }.navigationTitle(language.text("Financial summary", "Muhtasari wa fedha"))
             .fileExporter(isPresented: $exporting, document: document, contentType: .pdf, defaultFilename: "PigFarm-financial-report") { result in
                 if case let .failure(failure) = result { error = failure.localizedDescription }
             }

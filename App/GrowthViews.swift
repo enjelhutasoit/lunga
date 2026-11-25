@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 struct AnimalProfileForm: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
@@ -32,17 +33,17 @@ struct AnimalProfileForm: View {
     var body: some View {
         Form {
             Section("Animal identification") {
-                LabeledContent("Animal ID", value: pig.tag)
-                LabeledContent("Sex", value: pig.sex.rawValue)
-                LabeledContent("Birth date", value: pig.birthDate.formatted(date: .abbreviated, time: .omitted))
-                TextField("Breed", text: $breed)
+                LabeledContent(language.text("Animal ID", "Kitambulisho cha mnyama"), value: pig.tag)
+                LabeledContent(language.text("Sex", "Jinsia"), value: pig.sex.rawValue)
+                LabeledContent(language.text("Birth date", "Tarehe ya kuzaliwa"), value: pig.birthDate.formatted(date: .abbreviated, time: .omitted))
+                TextField(language.text("Breed", "Aina ya nguruwe"), text: $breed)
             }
-            Section("Origin and family") {
-                TextField("Source", text: $source)
+            Section(language.text("Origin and family", "Asili na ukoo")) {
+                TextField(language.text("Source", "Chanzo"), text: $source)
                 TextField("Sire tag", text: $sireTag).textInputAutocapitalization(.characters)
                 TextField("Dam tag", text: $damTag).textInputAutocapitalization(.characters)
             }
-            Section("Health notes") {
+            Section(language.text("Health notes", "Maelezo ya afya")) {
                 TextField("Observations", text: $healthNotes, axis: .vertical).lineLimit(3...5)
             }
             if let error { Text(error).foregroundStyle(.red) }
@@ -50,10 +51,10 @@ struct AnimalProfileForm: View {
                 Text("Identity, birth date and sex are preserved. Use weight records or animal movement to change weight and location.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-        }.navigationTitle("Edit animal").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Edit animal", "Hariri mnyama")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
             }
     }
 
@@ -66,6 +67,7 @@ struct AnimalProfileForm: View {
 }
 
 struct WeightEntryForm: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
@@ -76,24 +78,24 @@ struct WeightEntryForm: View {
 
     var body: some View {
         Form {
-            Section("Animal") {
-                LabeledContent("Animal ID", value: pig.tag)
-                LabeledContent("Current weight", value: pig.weight.formatted() + " kg")
+            Section(language.text("Animal", "Mnyama")) {
+                LabeledContent(language.text("Animal ID", "Kitambulisho cha mnyama"), value: pig.tag)
+                LabeledContent(language.text("Current weight", "Uzito wa sasa"), value: pig.weight.formatted() + " kg")
             }
             Section("Measurement") {
-                DatePicker("Date", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
-                TextField("Weight (kg)", text: $weight).keyboardType(.decimalPad)
-                TextField("Notes (optional)", text: $notes, axis: .vertical).lineLimit(2...5)
+                DatePicker(language.text("Date", "Tarehe"), selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+                TextField(language.text("Weight (kg)", "Uzito (kg)"), text: $weight).keyboardType(.decimalPad)
+                TextField(language.text("Notes (optional)", "Maelezo (si lazima)"), text: $notes, axis: .vertical).lineLimit(2...5)
             }
             if let error { Text(error).foregroundStyle(.red) }
             Section {
                 Text("One measurement per day. The latest dated measurement determines the displayed weight.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-        }.navigationTitle("Record weight").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Record weight", "Rekodi uzito")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
             }
     }
 
@@ -109,6 +111,7 @@ struct WeightEntryForm: View {
 }
 
 struct WeightHistoryView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     let pigID: UUID
     @State private var add = false
@@ -117,7 +120,7 @@ struct WeightHistoryView: View {
         if let pig = store.herd.pigs.first(where: { $0.id == pigID }) {
             let records = pig.weights.sorted { $0.date < $1.date }
             List {
-                Section("Current weight") {
+                Section(language.text("Current weight", "Uzito wa sasa")) {
                     Text(pig.weight.formatted() + " kg").font(.largeTitle.bold())
                         .accessibilityLabel("Current weight")
                         .accessibilityValue(pig.weight.formatted() + " kilograms")
@@ -129,7 +132,7 @@ struct WeightHistoryView: View {
                     }
                 }
                 if records.count >= 2 {
-                    Section("Weight trend") {
+                    Section(language.text("Weight trend", "Mwenendo wa uzito")) {
                         Chart(records) { record in
                             LineMark(x: .value("Date", record.date), y: .value("Weight (kg)", record.kilograms))
                                 .foregroundStyle(Palette.green)
@@ -144,9 +147,9 @@ struct WeightHistoryView: View {
                         }
                     }
                 }
-                Section("Measurements") {
+                Section(language.text("Measurements", "Vipimo")) {
                     if records.isEmpty {
-                        Text("No dated measurements yet.").foregroundStyle(.secondary)
+                        Text(language.text("No dated measurements yet.", "Bado hakuna vipimo vyenye tarehe.")).foregroundStyle(.secondary)
                     }
                     ForEach(Array(records.reversed())) { record in
                         VStack(alignment: .leading, spacing: 6) {
@@ -155,11 +158,11 @@ struct WeightHistoryView: View {
                         }
                     }
                 }
-            }.navigationTitle("Weight history")
-                .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Record weight", systemImage: "plus") }.disabled(pig.status != .active) } }
+            }.navigationTitle(language.text("Weight history", "Historia ya uzito"))
+                .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label(language.text("Record weight", "Rekodi uzito"), systemImage: "plus") }.disabled(pig.status != .active) } }
                 .sheet(isPresented: $add) { NavigationStack { WeightEntryForm(pig: pig) } }
         } else {
-            ContentUnavailableView("Animal not found", systemImage: "questionmark.folder")
+            ContentUnavailableView(language.text("Animal not found", "Mnyama hajapatikana"), systemImage: "questionmark.folder")
         }
     }
 }

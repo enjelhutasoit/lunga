@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 struct VaccinationForm: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
@@ -21,7 +22,7 @@ struct VaccinationForm: View {
     @State private var error: String?
     var body: some View {
         Form {
-            Section("Animal") { LabeledContent("Animal ID", value: pig.tag) }
+            Section(language.text("Animal", "Mnyama")) { LabeledContent(language.text("Animal ID", "Kitambulisho cha mnyama"), value: pig.tag) }
             Section("Vaccination details") {
                 TextField("Vaccine type", text: $name)
                 DatePicker("Date administered", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
@@ -29,20 +30,20 @@ struct VaccinationForm: View {
                 if hasExpiry { DatePicker("Drug expiry date", selection: $expiry, displayedComponents: .date) }
                 TextField("Drug quantity (ml)", text: $quantity).keyboardType(.decimalPad)
                 TextField("Withdrawal time (days)", text: $withdrawal).keyboardType(.numberPad)
-                TextField("Reason", text: $reason, axis: .vertical).lineLimit(2...4)
+                TextField(language.text("Reason", "Sababu"), text: $reason, axis: .vertical).lineLimit(2...4)
             }
             Section("Veterinarian (optional)") {
                 TextField("Vet name", text: $vetName)
                 TextField("Vet phone number", text: $vetPhone).keyboardType(.phonePad)
                 TextField("Vet cost (TZS)", text: $cost).keyboardType(.decimalPad)
             }
-            Section("Notes") { TextField("Notes (optional)", text: $notes, axis: .vertical).lineLimit(3...5) }
+            Section("Notes") { TextField(language.text("Notes (optional)", "Maelezo (si lazima)"), text: $notes, axis: .vertical).lineLimit(3...5) }
             if let error { Section { Text(error).foregroundStyle(.red) } }
             Section { Text("Record supplied values only. This demo does not recommend doses or calculate safe withdrawal periods.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle("Record vaccination").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Record vaccination", "Rekodi chanjo")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
             }
     }
     private func decimal(_ text: String, error: FarmError) throws -> Double? {
@@ -68,6 +69,7 @@ struct VaccinationForm: View {
     }
 }
 struct VaccinationRow: View {
+    @Environment(\.demoLanguage) private var language
     let record: Vaccination
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -76,7 +78,7 @@ struct VaccinationRow: View {
             if let expiry = record.expiryDate { LabeledContent("Drug expiry date", value: expiry.formatted(date: .abbreviated, time: .omitted)) }
             if let quantity = record.quantityML { LabeledContent("Drug quantity (ml)", value: quantity.formatted()) }
             if let days = record.withdrawalDays { LabeledContent("Withdrawal time (days)", value: days.formatted()) }
-            if let reason = record.reason { LabeledContent("Reason", value: reason) }
+            if let reason = record.reason { LabeledContent(language.text("Reason", "Sababu"), value: reason) }
             if let vet = record.vetName { LabeledContent("Vet name", value: vet) }
             if let phone = record.vetPhone { LabeledContent("Vet phone number", value: phone) }
             if let cost = record.costTZS { LabeledContent("Vet cost (TZS)", value: cost.formatted()) }
@@ -85,6 +87,7 @@ struct VaccinationRow: View {
     }
 }
 struct MedicationForm: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
@@ -96,7 +99,7 @@ struct MedicationForm: View {
     @State private var error: String?
     var body: some View {
         Form {
-            Section("Animal") { LabeledContent("Animal ID", value: pig.tag) }
+            Section(language.text("Animal", "Mnyama")) { LabeledContent(language.text("Animal ID", "Kitambulisho cha mnyama"), value: pig.tag) }
             Section("Medication details") {
                 TextField("Drug used", text: $drug)
                 TextField("Disease type", text: $disease)
@@ -113,10 +116,10 @@ struct MedicationForm: View {
             }
             if let error { Section { Text(error).foregroundStyle(.red) } }
             Section { Text("Record supplied values only. This demo does not recommend treatment or determine safe withdrawal periods.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle("Record medication").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Record medication", "Rekodi dawa")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
             }
     }
     private func wholeNumber(_ text: String, error: FarmError) throws -> Int? {
@@ -161,6 +164,7 @@ struct MedicationRow: View {
     }
 }
 struct DewormingForm: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
@@ -169,22 +173,22 @@ struct DewormingForm: View {
     @State private var error: String?
     var body: some View {
         Form {
-            Section("Animal") {
-                LabeledContent("Animal ID", value: pig.tag)
+            Section(language.text("Animal", "Mnyama")) {
+                LabeledContent(language.text("Animal ID", "Kitambulisho cha mnyama"), value: pig.tag)
                 if let last = pig.dewormings.map(\.date).max() {
                     LabeledContent("Last deworming", value: last.formatted(date: .abbreviated, time: .omitted))
                 } else { LabeledContent("Last deworming", value: "Not recorded") }
             }
             Section("Deworming details") {
-                DatePicker("Date", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+                DatePicker(language.text("Date", "Tarehe"), selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
                 TextField("Drug used", text: $drug)
             }
             if let error { Text(error).foregroundStyle(.red) }
             Section { Text("Record supplied values only. Next deworming dates are not calculated by this demo.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle("Record deworming").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Record deworming", "Rekodi dawa ya minyoo")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
             }
     }
     private func save() {
@@ -193,6 +197,7 @@ struct DewormingForm: View {
     }
 }
 struct HealthCheckForm: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pig: Pig
@@ -201,19 +206,19 @@ struct HealthCheckForm: View {
     @State private var error: String?
     var body: some View {
         Form {
-            Section("Animal") { LabeledContent("Animal ID", value: pig.tag) }
+            Section(language.text("Animal", "Mnyama")) { LabeledContent(language.text("Animal ID", "Kitambulisho cha mnyama"), value: pig.tag) }
             Section("Health observations") {
-                DatePicker("Date", selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
+                DatePicker(language.text("Date", "Tarehe"), selection: $date, in: Calendar.current.startOfDay(for: pig.birthDate)...Date.now, displayedComponents: .date)
                 TextField("Symptoms", text: $symptoms, axis: .vertical).lineLimit(2...5)
                 TextField("Animal temperature (°C)", text: $temperature).keyboardType(.decimalPad)
                 TextField("Comment (optional)", text: $comment, axis: .vertical).lineLimit(2...5)
             }
             if let error { Text(error).foregroundStyle(.red) }
             Section { Text("Observations are not a diagnosis. Consult a qualified veterinarian for assessment.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle("Record health check").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(language.text("Record health check", "Rekodi uchunguzi wa afya")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).fontWeight(.semibold) }
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(language.text("Save", "Hifadhi"), action: save).fontWeight(.semibold) }
             }
     }
     private func save() {

@@ -144,7 +144,7 @@ struct DemoSettingsView: View {
                 )) {
                     ForEach(DemoLanguage.allCases) { item in Text(item.title).tag(item) }
                 }
-                Text(language.text("Language applies to onboarding, profile, settings, main tabs and selected dashboard labels. Detailed forms and errors remain in English.", "Lugha inatumika kwenye utangulizi, wasifu, mipangilio, vichupo vikuu na baadhi ya maandishi ya dashibodi. Fomu za kina na ujumbe wa makosa hubaki kwa Kiingereza."))
+                Text(language.text("Language applies to onboarding, profile, settings, main tabs and selected dashboard labels. Common form labels are translated; specialized details and errors remain in English.", "Lugha inatumika kwenye utangulizi, wasifu, mipangilio, vichupo vikuu na baadhi ya maandishi ya dashibodi. Maandishi ya kawaida ya fomu yametafsiriwa; maelezo maalumu na ujumbe wa makosa hubaki kwa Kiingereza."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section(language.text("About this demo", "Kuhusu majaribio haya")) {
