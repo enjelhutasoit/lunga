@@ -11,7 +11,9 @@ import UniformTypeIdentifiers
 @main struct PigFarmApp: App {
     @State private var store = FarmStore()
     var body: some Scene {
-        WindowGroup { RootView().environment(store).tint(Palette.green) }
+        WindowGroup {
+            DemoSessionRoot().environment(store).tint(Palette.green)
+        }
     }
 }
 @MainActor @Observable final class FarmStore {
@@ -78,6 +80,26 @@ import UniformTypeIdentifiers
         try next.placeDemoOrder(quantities: quantities)
         try save(next)
     }
+    func enterDemo(profile: DemoProfile, language: DemoLanguage) throws {
+        var next = herd
+        try next.enterDemo(profile: profile, language: language)
+        try save(next)
+    }
+    func updateDemoProfile(_ profile: DemoProfile) throws {
+        var next = herd
+        try next.updateDemoProfile(profile)
+        try save(next)
+    }
+    func setDemoLanguage(_ language: DemoLanguage) throws {
+        var next = herd
+        next.setDemoLanguage(language)
+        try save(next)
+    }
+    func leaveDemo() throws {
+        var next = herd
+        next.leaveDemo()
+        try save(next)
+    }
     private func save(_ next: Herd) throws {
         if let loadWarning { throw NSError(domain: "FarmStore", code: 1, userInfo: [NSLocalizedDescriptionKey: loadWarning]) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -93,16 +115,17 @@ enum Palette {
 }
 enum FarmTab: Hashable { case home, records, health, farms, market }
 struct RootView: View {
+    @Environment(\.demoLanguage) private var language
     @State private var tab: FarmTab = .home
     @State private var showWarning = false
     @Environment(FarmStore.self) private var store
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { Dashboard(tab: $tab) }.tabItem { Label("Home", systemImage: "house") }.tag(FarmTab.home)
-            NavigationStack { RecordsView() }.tabItem { Label("Records", systemImage: "list.bullet.rectangle") }.tag(FarmTab.records)
-            NavigationStack { HealthView() }.tabItem { Label("Health", systemImage: "cross.case") }.tag(FarmTab.health)
-            NavigationStack { FarmListView() }.tabItem { Label("Farms", systemImage: "house.and.flag") }.tag(FarmTab.farms)
-            NavigationStack { MarketplaceView() }.tabItem { Label("Market", systemImage: "cart") }.tag(FarmTab.market)
+            NavigationStack { Dashboard(tab: $tab) }.tabItem { Label(language.text("Home", "Mwanzo"), systemImage: "house") }.tag(FarmTab.home)
+            NavigationStack { RecordsView() }.tabItem { Label(language.text("Records", "Rekodi"), systemImage: "list.bullet.rectangle") }.tag(FarmTab.records)
+            NavigationStack { HealthView() }.tabItem { Label(language.text("Health", "Afya"), systemImage: "cross.case") }.tag(FarmTab.health)
+            NavigationStack { FarmListView() }.tabItem { Label(language.text("Farms", "Mashamba"), systemImage: "house.and.flag") }.tag(FarmTab.farms)
+            NavigationStack { MarketplaceView() }.tabItem { Label(language.text("Market", "Soko"), systemImage: "cart") }.tag(FarmTab.market)
         }
         .onAppear { showWarning = store.loadWarning != nil }
         .alert("Local storage", isPresented: $showWarning) {
@@ -111,6 +134,7 @@ struct RootView: View {
     }
 }
 struct Dashboard: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @Binding var tab: FarmTab
     @State private var add = false
@@ -119,39 +143,39 @@ struct Dashboard: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("DEMO FARM", systemImage: "leaf.fill")
+                    Label(language.text("DEMO FARM", "SHAMBA LA MFANO"), systemImage: "leaf.fill")
                         .font(.caption.weight(.semibold)).tracking(2).foregroundStyle(Palette.lime)
-                    Text(store.herd.farms.count == 1 ? (store.herd.farms.first?.name ?? "Your farms") : "Your farms").font(.title.bold()).foregroundStyle(.white)
-                    Text("\(store.herd.farms.count) farm(s) · Current inventory").font(.subheadline).foregroundStyle(.white)
+                    Text(store.herd.farms.count == 1 ? (store.herd.farms.first?.name ?? language.text("Your farms", "Mashamba yako")) : language.text("Your farms", "Mashamba yako")).font(.title.bold()).foregroundStyle(.white)
+                    Text("\(store.herd.farms.count) " + language.text("farm(s) · Current inventory", "shamba/mashamba · Orodha ya sasa")).font(.subheadline).foregroundStyle(.white)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text("\(store.herd.pigs.filter { $0.status == .active }.count)").font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        Text("active pigs").font(.subheadline)
+                        Text(language.text("active pigs", "nguruwe hai shambani")).font(.subheadline)
                     }.foregroundStyle(.white)
                     Capsule().fill(Palette.farmAccent).frame(height: 5).accessibilityHidden(true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                     .padding(20).background(Palette.green, in: RoundedRectangle(cornerRadius: 22))
-                Text("Herd overview").font(.title2.bold())
+                Text(language.text("Herd overview", "Muhtasari wa kundi")).font(.title2.bold())
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { metrics }
                     VStack(spacing: 12) { metrics }
                 }
-                Text("Farm activities").font(.title2.bold())
+                Text(language.text("Farm activities", "Shughuli za shamba")).font(.title2.bold())
                 Button { tab = .market } label: {
-                    ActionRow(title: "Marketplace", subtitle: "Local listings and simulated product orders", icon: "cart")
+                    ActionRow(title: language.text("Marketplace", "Soko"), subtitle: language.text("Local listings and simulated product orders", "Matangazo ya ndani na oda za majaribio"), icon: "cart")
                 }.buttonStyle(.plain)
                 Button { tab = .farms } label: {
-                    ActionRow(title: "Farm management", subtitle: "Farms, rooms and reports", icon: "house.and.flag")
+                    ActionRow(title: language.text("Farm management", "Usimamizi wa mashamba"), subtitle: language.text("Farms, rooms and reports", "Mashamba, vyumba na ripoti"), icon: "house.and.flag")
                 }.buttonStyle(.plain)
-                Button { add = true } label: { ActionRow(title: "Register an animal", subtitle: "Add a pig to your herd", icon: "plus.circle.fill") }.buttonStyle(.plain)
-                Button { tab = .records } label: { ActionRow(title: "Animal records", subtitle: "Browse and manage your herd", icon: "list.bullet.rectangle") }.buttonStyle(.plain)
+                Button { add = true } label: { ActionRow(title: language.text("Register an animal", "Sajili mnyama"), subtitle: language.text("Add a pig to your herd", "Ongeza nguruwe kwenye kundi"), icon: "plus.circle.fill") }.buttonStyle(.plain)
+                Button { tab = .records } label: { ActionRow(title: language.text("Animal records", "Rekodi za wanyama"), subtitle: language.text("Browse and manage your herd", "Vinjari na simamia kundi"), icon: "list.bullet.rectangle") }.buttonStyle(.plain)
                 Button { tab = .health } label: { ActionRow(title: "Animal health records", subtitle: "Vaccinations, medications and health checks", icon: "cross.case") }.buttonStyle(.plain)
                 NavigationLink { ReproductionOverview() } label: {
                     ActionRow(title: "Reproduction", subtitle: "Heat, pregnancy, insemination and litter records", icon: "heart.text.square")
                 }.buttonStyle(.plain)
                 HStack {
-                    Text("Recent activity").font(.title2.bold())
+                    Text(language.text("Recent activity", "Shughuli za hivi karibuni")).font(.title2.bold())
                     Spacer()
-                    Button("View all") { tab = .health }.font(.subheadline.weight(.semibold))
+                    Button(language.text("View all", "Tazama zote")) { tab = .health }.font(.subheadline.weight(.semibold))
                 }
                 if recentActivity.isEmpty {
                     Text("No health activity recorded yet.").font(.subheadline).foregroundStyle(.secondary)
@@ -174,7 +198,14 @@ struct Dashboard: View {
                 }
                 Text("Independent iOS prototype · Fictional data").font(.caption).foregroundStyle(.secondary)
             }.padding(20)
-        }.background(Color(uiColor: .systemGroupedBackground)).navigationTitle("Farm overview")
+        }.background(Color(uiColor: .systemGroupedBackground)).navigationTitle(language.text("Farm overview", "Muhtasari wa shamba"))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { DemoSettingsView() } label: {
+                        Label(language.text("Profile and settings", "Wasifu na mipangilio"), systemImage: "person.crop.circle")
+                    }
+                }
+            }
             .sheet(isPresented: $add) { NavigationStack { RegistrationView() } }
     }
     @ViewBuilder private var metrics: some View {
@@ -203,6 +234,7 @@ struct ActionRow: View {
     }
 }
 struct RecordsView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @State private var query = ""
     @State private var add = false
@@ -242,7 +274,7 @@ struct RecordsView: View {
                     }.padding(.vertical, 6)
                 }
             }
-        }.navigationTitle("Animal records").searchable(text: $query, prompt: "Search tag, breed or source")
+        }.navigationTitle(language.text("Animal records", "Rekodi za wanyama")).searchable(text: $query, prompt: "Search tag, breed or source")
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button { lookup = true } label: { Label("Scan or enter QR", systemImage: "qrcode.viewfinder") }
@@ -683,6 +715,7 @@ struct HealthActivityRow: View {
     }
 }
 struct HealthView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     var body: some View {
         List {
@@ -901,6 +934,7 @@ struct FarmDestinationPicker: View {
     }
 }
 struct FarmListView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @State private var add = false
     var body: some View {
@@ -916,7 +950,7 @@ struct FarmListView: View {
                     }
                 }
             }
-        }.navigationTitle("Farms")
+        }.navigationTitle(language.text("Farms", "Mashamba"))
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Label("Add farm", systemImage: "plus") } } }
             .sheet(isPresented: $add) { NavigationStack { FarmForm() } }
     }
@@ -1763,6 +1797,7 @@ enum FarmReportPDF {
 
 
 struct MarketplaceView: View {
+    @Environment(\.demoLanguage) private var language
     @Environment(FarmStore.self) private var store
     @State private var query = ""
     @State private var quantities: [String: Int] = [:]
@@ -1812,7 +1847,7 @@ struct MarketplaceView: View {
                     }.padding(.vertical, 5)
                 }
             }
-        }.navigationTitle("Marketplace")
+        }.navigationTitle(language.text("Marketplace", "Soko"))
             .searchable(text: $query, prompt: "Search sample products")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -1990,5 +2025,203 @@ struct DemoOrderHistoryView: View {
             }
         }.navigationTitle("Demo orders").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+    }
+}
+
+
+private struct DemoLanguageKey: EnvironmentKey {
+    static let defaultValue: DemoLanguage = .english
+}
+extension EnvironmentValues {
+    var demoLanguage: DemoLanguage {
+        get { self[DemoLanguageKey.self] }
+        set { self[DemoLanguageKey.self] = newValue }
+    }
+}
+
+struct DemoSessionRoot: View {
+    @Environment(FarmStore.self) private var store
+    var body: some View {
+        let preferences = store.herd.demoPreferences
+        Group {
+            if preferences.isSessionActive || store.loadWarning != nil {
+                RootView()
+            } else {
+                DemoEntryView(preferences: preferences)
+            }
+        }
+        .environment(\.demoLanguage, preferences.language)
+        .environment(\.locale, preferences.language.locale)
+    }
+}
+
+struct DemoEntryView: View {
+    @Environment(FarmStore.self) private var store
+    let preferences: DemoPreferences
+    @State private var language: DemoLanguage
+    @State private var step: Int
+    @State private var name: String
+    @State private var role: String
+    @State private var error: String?
+
+    init(preferences: DemoPreferences) {
+        self.preferences = preferences
+        _language = State(initialValue: preferences.language)
+        _step = State(initialValue: preferences.hasCompletedOnboarding ? 2 : 0)
+        _name = State(initialValue: preferences.profile?.displayName ?? "")
+        _role = State(initialValue: preferences.profile?.farmRole ?? "")
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    Label("PigFarm", systemImage: "leaf.fill")
+                        .font(.largeTitle.bold()).foregroundStyle(Palette.green)
+                        .accessibilityAddTraits(.isHeader)
+                    Picker(language.text("Language", "Lugha"), selection: $language) {
+                        ForEach(DemoLanguage.allCases) { item in Text(item.title).tag(item) }
+                    }.pickerStyle(.segmented)
+                    if step == 0 {
+                        intro(icon: "tag", title: language.text("Know your herd", "Fahamu kundi lako"), message: language.text("Register animals and follow health, weight and reproduction records.", "Sajili wanyama na fuatilia rekodi za afya, uzito na uzazi."))
+                    } else if step == 1 {
+                        intro(icon: "chart.bar", title: language.text("Manage your farm", "Simamia shamba lako"), message: language.text("Organize farm rooms, record costs and export local reports.", "Panga vyumba vya shamba, rekodi gharama na hamisha ripoti za ndani."))
+                    } else {
+                        intro(icon: "person.crop.circle", title: language.text("Enter demo workspace", "Ingia kwenye eneo la majaribio"), message: language.text("Create a local display profile. No password or online account is required.", "Unda wasifu wa ndani. Hakuna nenosiri wala akaunti ya mtandaoni inayohitajika."))
+                        VStack(alignment: .leading, spacing: 12) {
+                            TextField(language.text("Display name", "Jina la kuonyesha"), text: $name)
+                                .textContentType(.nickname).textFieldStyle(.roundedBorder)
+                            TextField(language.text("Farm role (optional)", "Jukumu shambani (si lazima)"), text: $role)
+                                .textFieldStyle(.roundedBorder)
+                        }
+                    }
+                    if let error { Text(error).foregroundStyle(.red) }
+                    if step < 2 {
+                        Button(language.text("Next", "Endelea")) { step += 1 }
+                            .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
+                        Button(language.text("Skip introduction", "Ruka utangulizi")) { step = 2 }
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        Button(language.text("Enter demo", "Ingia kwenye majaribio")) {
+                            enter(name: name, role: role)
+                        }.buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
+                        Button(language.text("Use sample profile", "Tumia wasifu wa mfano")) {
+                            enter(name: language.text("Demo Farmer", "Mkulima wa Mfano"), role: "")
+                        }.frame(maxWidth: .infinity)
+                    }
+                    Text(language.text("Local simulation only. Signing in or out does not secure, isolate or delete farm records. Use fictional profile information.", "Ni majaribio ya ndani tu. Kuingia au kutoka hakulindi, hakutengi wala kufuta rekodi za shamba. Tumia taarifa za mfano."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }.padding(24)
+            }
+            .navigationTitle(language.text("Welcome", "Karibu"))
+            .navigationBarTitleDisplayMode(.inline)
+        }.environment(\.locale, language.locale)
+    }
+
+    private func intro(icon: String, title: String, message: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Image(systemName: icon).font(.system(size: 44)).foregroundStyle(Palette.green).accessibilityHidden(true)
+            Text(title).font(.title.bold()).accessibilityAddTraits(.isHeader)
+            Text(message).font(.body).foregroundStyle(.secondary)
+        }
+    }
+
+    private func enter(name: String, role: String) {
+        do {
+            try store.enterDemo(profile: DemoProfile(displayName: name, farmRole: role), language: language)
+        } catch FarmError.invalidDemoProfile {
+            error = language.text("Enter a display name.", "Weka jina la kuonyesha.")
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+struct DemoSettingsView: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.demoLanguage) private var language
+    @State private var edit = false
+    @State private var confirmLeave = false
+    @State private var error: String?
+    var body: some View {
+        List {
+            Section(language.text("Profile", "Wasifu")) {
+                if let profile = store.herd.demoPreferences.profile {
+                    LabeledContent(language.text("Name", "Jina"), value: profile.displayName)
+                    if let role = profile.farmRole {
+                        LabeledContent(language.text("Farm role", "Jukumu shambani"), value: role)
+                    }
+                    Button(language.text("Edit profile", "Hariri wasifu")) { edit = true }
+                } else {
+                    Text(language.text("No local profile", "Hakuna wasifu wa ndani")).foregroundStyle(.secondary)
+                }
+            }
+            Section(language.text("Preferences", "Mapendeleo")) {
+                Picker(language.text("Language", "Lugha"), selection: Binding(
+                    get: { store.herd.demoPreferences.language },
+                    set: { value in
+                        do { try store.setDemoLanguage(value); error = nil }
+                        catch { self.error = error.localizedDescription }
+                    }
+                )) {
+                    ForEach(DemoLanguage.allCases) { item in Text(item.title).tag(item) }
+                }
+                Text(language.text("Language applies to onboarding, profile, settings, main tabs and selected dashboard labels. Detailed forms and errors remain in English.", "Lugha inatumika kwenye utangulizi, wasifu, mipangilio, vichupo vikuu na baadhi ya maandishi ya dashibodi. Fomu za kina na ujumbe wa makosa hubaki kwa Kiingereza."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section(language.text("About this demo", "Kuhusu majaribio haya")) {
+                LabeledContent(language.text("Version", "Toleo"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.7.0")
+                Text(language.text("Records are shared within this installation. Local profiles are not security boundaries. No credentials or backend services are used.", "Rekodi zinashirikiwa ndani ya usakinishaji huu. Wasifu wa ndani hautoi ulinzi wa ufikiaji. Hakuna taarifa za kuingia wala huduma za seva."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Button(language.text("Leave demo", "Toka kwenye majaribio"), role: .destructive) { confirmLeave = true }
+                    .disabled(store.loadWarning != nil)
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+        }.navigationTitle(language.text("Profile and settings", "Wasifu na mipangilio"))
+            .sheet(isPresented: $edit) {
+                if let profile = store.herd.demoPreferences.profile {
+                    NavigationStack { DemoProfileForm(profile: profile) }
+                }
+            }
+            .confirmationDialog(language.text("Leave this local session?", "Toka kwenye kipindi hiki cha ndani?"), isPresented: $confirmLeave, titleVisibility: .visible) {
+                Button(language.text("Leave demo", "Toka kwenye majaribio"), role: .destructive) {
+                    do { try store.leaveDemo() } catch { self.error = error.localizedDescription }
+                }
+                Button(language.text("Cancel", "Ghairi"), role: .cancel) {}
+            } message: {
+                Text(language.text("Your profile and farm records remain on this device.", "Wasifu na rekodi za shamba zinabaki kwenye kifaa hiki."))
+            }
+    }
+}
+
+struct DemoProfileForm: View {
+    @Environment(FarmStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.demoLanguage) private var language
+    @State private var name: String
+    @State private var role: String
+    @State private var error: String?
+    init(profile: DemoProfile) {
+        _name = State(initialValue: profile.displayName)
+        _role = State(initialValue: profile.farmRole ?? "")
+    }
+    var body: some View {
+        Form {
+            Section(language.text("Profile", "Wasifu")) {
+                TextField(language.text("Display name", "Jina la kuonyesha"), text: $name)
+                TextField(language.text("Farm role (optional)", "Jukumu shambani (si lazima)"), text: $role)
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+        }.navigationTitle(language.text("Edit profile", "Hariri wasifu")).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(language.text("Cancel", "Ghairi")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(language.text("Save", "Hifadhi")) {
+                        do { try store.updateDemoProfile(DemoProfile(displayName: name, farmRole: role)); dismiss() }
+                        catch FarmError.invalidDemoProfile { error = language.text("Enter a display name.", "Weka jina la kuonyesha.") }
+                        catch { self.error = error.localizedDescription }
+                    }
+                }
+            }
     }
 }
