@@ -19,6 +19,8 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 | Statistics | Per-farm active/sold/deceased counts, active room occupancy, gross recorded sales (TZS) and activity counts |
 | Finances | Farm purchases, other expenses, period summaries, and multipage PDF export |
 | Marketplace | Local animal listings, fictional catalog, cart and simulated order history |
+| Livestock procedures | Castration, iron injection, tail procedure, pregnancy loss and feeding records |
+| Reminders | Farm-scoped tasks, completion history, optional local notifications |
 | Storage | Local JSON, legacy record decoding, atomic writes |
 
 ## Run
@@ -44,7 +46,8 @@ An independent native iOS livestock management prototype. Not affiliated with LU
 11. Open a farm's Purchases and expenses screen; enter fictional costs, choose a financial report period, and export a PDF.
 12. Open Market, create a local animal listing, browse the sample catalog, place a simulated order and inspect order history.
 13. Open Profile and settings from Home. Change language, edit the demo profile and leave/reenter the session.
-14. Relaunch the app to confirm local persistence.
+14. Record a fictional livestock procedure or feeding observation and create a farm reminder. Mark it complete or remove it; optionally enable local notifications.
+15. Relaunch the app to confirm local persistence.
 
 ## Design and evidence
 
@@ -88,15 +91,22 @@ First launch shows a skippable introduction and a local display profile form. En
 
 English and Kiswahili are supported in the onboarding flow, profile editor, settings, main tab labels and selected dashboard headings/actions. The chosen locale is applied to SwiftUI formatters through the environment. Detailed business forms, catalog data, domain errors and PDF reports remain English. Swahili copy is independently authored and requires native-speaker review before production use.
 
+## Livestock procedures and farm reminders
+
+Inspected binary XML layouts in the supplied XAPK: `fragment_record_castration.xml`, `fragment_record_iron_injection.xml`, `fragment_record_tail_procedure.xml`, `fragment_record_abortion.xml`, `fragment_record_feeds.xml`, `fragment_notifications.xml`, `item_notification.xml` and `fragment_dashboard.xml`. Most field labels are compiled resource references; original field values and scheduling rules were not resolved. The prototype provides independent historical entry fields (date, free-text description and positive finite feed weight for feeding). Castration is restricted to male animals and pregnancy loss to female animals. No veterinary instructions, procedure recommendations, feed calculations or automated treatment schedules are provided. Inactive animals remain read-only.
+
+Farm reminders are user-entered tasks with a farm, title, due date and completion state. The notification feature uses native UserNotifications, requests permission only on explicit user action, and refreshes the next 32 future incomplete reminders across all farms when opening the reminders screen, returning from the add form or changing a reminder. Completion/removal cancels its scheduled request. Alerts use generic text without task details. In-app reminders remain available when permission is denied. Notification delivery and scheduling must be verified on hardware; no server push, recurring schedules, automatic background replenishment or notification deep links are implemented.
+
 ## Not implemented
 
-Real authentication, account isolation, full Swahili localization, backend synchronization, live marketplace, full accounting and reconciliation, payment processing, automatic email delivery, Android QR interoperability, QR image export, real push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
+Real authentication, account isolation, full Swahili localization, backend synchronization, live marketplace, full accounting and reconciliation, payment processing, automatic email delivery, Android QR interoperability, QR image export, server push notifications, farm logos, batch operations, production security review, original dropdown values, automated reproduction schedules and full Android feature parity.
 
 ## Release checklist
 
 - [ ] Run the domain regression suite on the target Swift toolchain.
 - [ ] Compile and run in an iOS 17+ simulator using Xcode 16.2.
 - [ ] Verify registration, farm editing, room creation, moves, health/reproduction records, profile edits, weight measurements, farm filtering, QR lookup, sale/death transitions, purchases, other expenses, financial date filters and persistence after relaunch.
+- [ ] Verify procedure entries, reminder lifecycle, denied permission, pending notification cancellation and actual notification delivery on a device.
 - [ ] Verify first launch, skip, profile editing, leaving/reentering the demo, language switching and preferences after relaunch.
 - [ ] Review Swahili copy with a fluent speaker.
 - [ ] Verify local listings, status changes, cart quantities, stock limits, simulated orders and history after relaunch.
@@ -106,4 +116,4 @@ Real authentication, account isolation, full Swahili localization, backend synch
 - [ ] Capture actual simulator screenshots and a short demo video.
 - [ ] Confirm permission and remove any private data before sharing the repository.
 
-Version 0.7.0 is the prototype release candidate. A release tag should be created only after validation; this project is not a production-ready port.
+Version 0.8.0 is the prototype feature-freeze candidate. A release tag should be created only after validation; this project is not a production-ready port.
