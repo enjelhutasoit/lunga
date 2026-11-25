@@ -11,6 +11,7 @@ import UserNotifications
 
 @main struct PigFarmApp: App {
     @State private var store = FarmStore()
+    init() { ReferenceAppearance.install() }
     var body: some Scene {
         WindowGroup {
             DemoSessionRoot().environment(store).tint(Palette.green)

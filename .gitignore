@@ -4,3 +4,6 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 .DS_Store
+
+# Local reference assets (import only with authorization)
+App/ReferenceAssets.xcassets/*.imageset/
