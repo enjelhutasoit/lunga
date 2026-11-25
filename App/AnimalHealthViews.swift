@@ -79,8 +79,23 @@ struct VaccinationRow: View {
     let record: Vaccination
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(record.name).font(.headline)
-            LabeledContent("Administered on", value: record.date.formatted(date: .abbreviated, time: .omitted))
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Vaccine type").foregroundStyle(.secondary)
+                        Text(record.name).fontWeight(.semibold)
+                    }
+                    Spacer(minLength: 16)
+                    VStack(alignment: .trailing, spacing: 8) {
+                        Text("Administered on").foregroundStyle(.secondary)
+                        Text(record.date.formatted(date: .abbreviated, time: .omitted)).fontWeight(.semibold)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    LabeledContent("Vaccine type", value: record.name)
+                    LabeledContent("Administered on", value: record.date.formatted(date: .abbreviated, time: .omitted))
+                }
+            }
             if let expiry = record.expiryDate { LabeledContent("Drug expiry date", value: expiry.formatted(date: .abbreviated, time: .omitted)) }
             if let quantity = record.quantityML { LabeledContent("Drug quantity (ml)", value: quantity.formatted()) }
             if let days = record.withdrawalDays { LabeledContent("Withdrawal time (days)", value: days.formatted()) }
